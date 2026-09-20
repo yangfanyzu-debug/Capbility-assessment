@@ -1,7 +1,8 @@
+/* ===== overlay (drawer/modal 遮罩) ===== */
 .overlay {
   position: fixed;
   inset: 0;
-  background: #18362d66;
+  background: rgba(15, 28, 46, 0.4);
   z-index: 10;
   display: flex;
   justify-content: flex-end;
@@ -12,23 +13,27 @@
   align-items: center;
   padding: 25px;
 }
+
+/* ===== drawer ===== */
 .drawer {
   width: min(960px, 95vw);
   height: 100%;
   overflow: auto;
-  background: #f6f8f1;
-  box-shadow: -12px 0 60px #18362d22;
-  animation: slide-in 0.2s ease;
+  background: var(--paper);
+  box-shadow: -12px 0 60px rgba(15, 28, 46, 0.16);
+  animation: slide-in 0.18s ease-out;
 }
 .drawer.full {
   width: 100%;
 }
+
+/* drawer / modal header */
 .drawer-header {
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  padding: 27px 30px;
-  background: #fff;
+  padding: 22px 28px;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .drawer-header h2 {
@@ -36,18 +41,20 @@
   font-size: 20px;
 }
 .drawer-header p {
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 12px;
-  color: #7d8c75;
+  color: var(--ink-2);
 }
 .drawer-body {
-  padding: 24px 30px;
+  padding: 20px 28px;
 }
+
+/* ===== tabs（在 detail drawer 里） ===== */
 .tabs {
   display: flex;
   gap: 24px;
-  padding: 0 30px;
-  background: #fff;
+  padding: 0 28px;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .tabs button {
@@ -55,112 +62,133 @@
   background: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  padding: 15px 0;
-  color: #8a9581;
+  padding: 12px 0;
+  color: var(--ink-3);
+}
+.tabs button:hover {
+  color: var(--ink-2);
+  background: none;
 }
 .tabs button.active {
-  border-color: #52763c;
-  color: #315c3d;
+  border-color: var(--accent);
+  color: var(--ink);
 }
+
+/* ===== detail summary（事实摘要条） ===== */
 .detail-summary {
   display: flex;
-  gap: 18px;
+  gap: 16px;
   align-items: center;
   font-size: 12px;
-  color: #7f8e74;
+  color: var(--ink-2);
 }
+
+/* ===== spec-grid（推荐规格三栏） ===== */
 .spec-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-top: 20px;
+  gap: 12px;
+  margin-top: 16px;
 }
 .spec-grid article {
-  padding: 20px;
-  border: 1px solid #dae4ce;
-  border-radius: 7px;
-  background: #edf3e3;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
 }
 .spec-grid strong {
   display: block;
-  font-size: 30px;
-  font-family: Georgia, serif;
-  font-weight: 500;
-  margin: 6px 0;
+  font-size: 22px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-weight: 600;
+  margin: 4px 0;
+  color: var(--ink);
 }
 .spec-grid article span {
-  font-size: 10px;
-  color: #859475;
+  font-size: 11px;
+  color: var(--ink-2);
 }
+
+/* ===== node-group（集群节点明细） ===== */
 .node-group {
   display: flex;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
-  padding: 12px 0;
-  border-bottom: 1px solid #e3e9db;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-2);
   font-size: 12px;
 }
+
+/* ===== facts（dt/dd 列表） ===== */
 .facts {
   display: grid;
-  grid-template-columns: 125px 1fr;
-  gap: 14px;
+  grid-template-columns: 130px 1fr;
+  gap: 10px;
   font-size: 12px;
-  margin: 26px 0;
+  margin: 18px 0;
 }
 .facts dt {
-  color: #88967e;
+  color: var(--ink-2);
 }
 .facts dd {
   margin: 0;
   overflow-wrap: anywhere;
+  color: var(--ink);
 }
+
+/* ===== quality-box（数据质量提示卡） ===== */
 .quality-box {
-  padding: 18px;
-  background: #f6f0dc;
-  border: 1px solid #e9dfbc;
-  border-radius: 7px;
-  color: #8a7749;
+  padding: 14px 16px;
+  background: rgba(161, 92, 0, 0.06);
+  border: 1px solid rgba(161, 92, 0, 0.2);
+  border-radius: 4px;
+  color: var(--warn);
 }
 .quality-box h3 {
   font-size: 14px;
+  color: var(--ink);
 }
 .quality-box ul {
   padding-left: 20px;
   font-size: 12px;
-  line-height: 2;
+  line-height: 1.9;
 }
+
+/* ===== chart-card ===== */
 .chart-card {
-  margin-top: 20px;
-  padding: 20px;
-  background: #fff;
+  margin-top: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .chart-heading {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
 }
 .chart-heading small {
   display: block;
-  font-size: 10px;
-  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-top: 4px;
 }
 .chart-heading select {
   font-size: 11px;
-  padding: 5px 8px;
+  padding: 4px 8px;
 }
 .chart-stats {
   display: flex;
-  gap: 20px;
+  gap: 18px;
   font-size: 11px;
-  color: #8a9682;
-  margin-top: 18px;
+  color: var(--ink-2);
+  margin-top: 14px;
 }
 .chart-stats b {
-  color: #4d6743;
-  margin-left: 5px;
+  color: var(--ink);
+  margin-left: 4px;
+  font-weight: 600;
 }
 .chart-hover {
   margin-left: auto;
@@ -168,58 +196,63 @@
 .chart-card svg {
   display: block;
   width: 100%;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .chart-card svg text {
-  fill: #96a28b;
+  fill: var(--ink-3);
   font-size: 10px;
 }
 .grid-line {
-  stroke: #edf1e7;
+  stroke: var(--line-2);
   stroke-width: 1;
 }
 .trend-path {
   fill: none;
-  stroke: #60833f;
-  stroke-width: 2;
+  stroke: var(--accent);
+  stroke-width: 1.75;
 }
 .chart-card circle {
-  fill: #75984b;
-  stroke: #fff;
+  fill: var(--accent);
+  stroke: var(--surface);
   stroke-width: 1;
   cursor: crosshair;
 }
 .chart-card circle:hover,
 .chart-card circle:focus {
   r: 5;
-  fill: #304f29;
+  fill: #084f66;
 }
 .zoom-control {
   display: flex;
   gap: 10px;
   align-items: center;
   justify-content: flex-end;
-  font-size: 10px;
-  color: #87977b;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-top: 8px;
 }
 .zoom-control input {
-  width: 120px;
-  accent-color: #719153;
+  width: 140px;
+  accent-color: var(--accent);
 }
+
+/* ===== quality-note（chart 下方小字） ===== */
 .quality-note {
-  font-size: 10px;
-  color: #a48f5d;
-  margin-top: 12px;
-  border-top: 1px solid #f1eee3;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-top: 10px;
+  border-top: 1px solid var(--line-2);
   padding-top: 10px;
 }
+
+/* ===== log-item（请求日志） ===== */
 .log-item {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 3px solid #a6bd8c;
-  border-radius: 5px;
-  padding: 15px;
-  margin-bottom: 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
   font-size: 12px;
 }
 .log-item header {
@@ -228,60 +261,76 @@
   gap: 12px;
 }
 .log-item p {
-  margin: 10px 0;
+  margin: 8px 0;
 }
 .log-item small {
   font-size: 10px;
+  color: var(--ink-2);
 }
+
+/* ===== modal（dialog 弹窗） ===== */
 .modal {
   width: min(680px, 96vw);
   max-height: 90vh;
   overflow: auto;
-  background: #fff;
-  border-radius: 12px;
-  padding: 4px 25px 25px;
-  box-shadow: 0 25px 100px #152d2733;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 22px 22px;
+  box-shadow: 0 24px 80px rgba(15, 28, 46, 0.22);
 }
 .modal .section-heading {
-  padding: 22px 0 10px;
+  padding: 18px 0 12px;
 }
+
+/* ===== config-grid（dialog 里的表单） ===== */
 .config-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin: 22px 0;
+  gap: 14px;
+  margin: 16px 0;
 }
 .config-grid label,
 .scenario-label {
   font-size: 12px;
-  color: #61745a;
+  color: var(--ink-2);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
+
+/* ===== history-item（历史任务列表条目） ===== */
 .history-item {
   display: flex;
   width: 100%;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   text-align: left;
-  margin-top: 10px;
-  padding: 16px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.history-item:hover {
+  background: var(--line-2);
 }
 .history-item b {
   display: block;
-  max-width: 350px;
+  max-width: 360px;
   overflow-wrap: anywhere;
 }
 .history-item small {
   display: block;
-  margin-top: 6px;
-  font-size: 10px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ink-2);
 }
 .history-item > span:last-child {
   white-space: nowrap;
   font-size: 11px;
-  color: #869276;
+  color: var(--ink-3);
 }
 .history-item > span:first-child {
   min-width: 0;

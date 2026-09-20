@@ -49,7 +49,6 @@ const configFields: {
     >
       <header class="section-heading">
         <div>
-          <span class="eyebrow">TASK SETTINGS</span>
           <h2>评估配置</h2>
         </div>
         <button @click="emit('close')">关闭 ×</button>

@@ -72,7 +72,6 @@ onBeforeUnmount(() => {
     >
       <header class="drawer-header">
         <div>
-          <span class="eyebrow">CLUSTER INSIGHT</span>
           <h2>
             {{
               detail?.kind === "profile"

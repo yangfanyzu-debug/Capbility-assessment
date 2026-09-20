@@ -162,30 +162,17 @@ onBeforeUnmount(() => window.clearInterval(timer));
 <template>
   <div class="app-shell">
     <aside class="rail">
-      <div class="brand-symbol">C<span>↗</span></div>
-      <span class="rail-label">CAPACITY<br />DESK</span>
-      <div class="rail-line"></div>
-      <span class="rail-bottom">资源 · 观察 · 评估</span>
+      <span class="rail-brand">CD</span>
+      <span class="rail-env">{{ environment }}</span>
     </aside>
     <main>
       <header class="topbar">
         <span class="breadcrumb">运行管理 <span>/</span> 集群容量评估</span>
         <div class="button-row">
-          <span class="environment"><i></i>{{ environment }}</span
-          ><button @click="historyOpen = true">历史任务</button
-          ><button @click="configOpen = true">评估配置</button>
+          <button @click="historyOpen = true">历史任务</button
+          ><button class="primary" @click="configOpen = true">评估配置</button>
         </div>
       </header>
-      <section class="page-title">
-        <div>
-          <span class="eyebrow">CAPACITY ASSESSMENT / 01</span>
-          <h1>让每一份规格，有据可查。</h1>
-          <p>批量评估系统集群，结合历史趋势核对资源推荐。</p>
-        </div>
-        <div class="title-note">
-          <b>异步执行 · 持久保存</b><span>离开页面后，评估仍会继续。</span>
-        </div>
-      </section>
       <div v-if="error" class="error" role="alert">
         {{ error }} <button @click="loadBatch()">重试加载</button>
       </div>
@@ -213,14 +200,13 @@ onBeforeUnmount(() => window.clearInterval(timer));
       <template v-if="batch">
         <section class="task-heading">
           <div>
-            <span class="eyebrow">CURRENT ASSESSMENT</span>
             <h2>
               {{ batch.active ? "评估进行中" : "评估已结束" }}
               <span v-if="batch.mode === 'mock'" class="mock-badge"
                 >模拟任务</span
               >
             </h2>
-            <p>
+            <p class="muted">
               {{ time(batch.created) }} · 批次 {{ batch.id.slice(0, 8) }} · 系统
               {{ finishedSystems }}/{{ batch.runs.length }}
             </p>
@@ -229,7 +215,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
         </section>
         <section class="stats-grid">
           <button
-            :class="['stat', 'success-stat', { chosen: status === 'success' }]"
+            :class="['stat', { chosen: status === 'success' }]"
             @click="status = status === 'success' ? '' : 'success'"
           >
             <span>评估成功</span><strong>{{ batch.counts.success }}</strong
@@ -293,19 +279,10 @@ onBeforeUnmount(() => window.clearInterval(timer));
         />
       </template>
       <section v-else class="welcome-state">
-        <div class="welcome-mark">↗</div>
-        <h2>从一个系统开始，建立评估依据。</h2>
-        <p>
-          选择系统后开始评估。返回的推荐规格、历史曲线与请求记录会保存在同一个任务中。
-        </p>
-        <div>
-          <span>01 取得系统画像</span><span>02 逐集群评估</span
-          ><span>03 核对趋势与规格</span>
-        </div>
+        <p class="muted">选择系统开始评估。返回的推荐规格、历史曲线与请求记录会保存在同一个任务中。</p>
       </section>
       <footer class="page-footer">
-        CAPACITY DESK <span>数据有来源，判断有边界。</span
-        ><small>{{
+        <small>{{
           storage === "sqlite-demo"
             ? "本地模拟存储 · SQLite"
             : "持久化存储 · MySQL"

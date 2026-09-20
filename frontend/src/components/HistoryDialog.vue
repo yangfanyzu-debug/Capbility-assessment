@@ -36,7 +36,6 @@ watch(historyPage, loadHistory);
     >
       <header class="section-heading">
         <div>
-          <span class="eyebrow">ASSESSMENT HISTORY</span>
           <h2>历史任务</h2>
           <p v-if="error" class="error">{{ error }}</p>
         </div>
