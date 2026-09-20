@@ -1,0 +1,186 @@
+import math
+from collections import defaultdict
+from datetime import date
+
+SKIP_MODULES = {"微服务", "测试"}
+METRICS = {
+    "CPU使用率": ("CPU 使用率", "原始值 · 口径待确认"),
+    "内存使用率": ("内存使用率", "原始值 · 口径待确认"),
+    "Filesystem space available": ("磁盘已用空间每日峰值", "GB"),
+}
+
+
+class InvalidResponse(ValueError):
+    pass
+
+
+def parse_profile(body):
+    if not isinstance(body, dict) or not isinstance(body.get("组件拓扑"), dict):
+        raise InvalidResponse("缺失组件拓扑或拓扑类型错误")
+    jobs = []
+    for module, clusters in body["组件拓扑"].items():
+        if not isinstance(clusters, dict):
+            jobs.append(
+                dict(
+                    module=module[:255],
+                    cluster="（组件结构异常）",
+                    nodes=[],
+                    status="failed",
+                    note="组件必须是对象",
+                )
+            )
+            continue
+        for cluster, nodes in clusters.items():
+            status, note = "queued", ""
+            if module in SKIP_MODULES:
+                status, note = "skipped", "按配置跳过微服务或测试组件"
+            elif not isinstance(nodes, list) or any(not isinstance(n, dict) for n in nodes):
+                status, note = "failed", "节点清单必须是对象数组"
+            elif not nodes:
+                status, note = "skipped", "空集群，无可评估机器"
+            elif len(module) > 255 or len(cluster) > 255:
+                status, note = "failed", "组件或集群名称超过 255 字符上限"
+            elif not module.strip() or not cluster.strip():
+                status, note = "failed", "组件或集群名称为空"
+            jobs.append(
+                dict(
+                    module=module[:255],
+                    cluster=cluster[:255],
+                    nodes=nodes if isinstance(nodes, list) else [],
+                    status=status,
+                    note=note,
+                )
+            )
+    return jobs
+
+
+def parse_capacity(body):
+    if not isinstance(body, dict):
+        raise InvalidResponse("容量响应必须是 JSON 对象")
+    state = body.get("state")
+    if "state" in body:
+        if state == "collecting":
+            if any(k in body for k in ("推荐规格", "数据", "本地集群信息")):
+                raise InvalidResponse("采集状态与评估正文矛盾")
+            return "collecting", str(body.get("msg") or "数据采集中"), None
+        if state != "ok":
+            raise InvalidResponse(f"未知容量状态：{str(state)[:80]}")
+    elif set(body) == {"msg"} and isinstance(body["msg"], str) and body["msg"].strip():
+        return "collecting", body["msg"], None
+    elif "msg" in body or not any(k in body for k in ("推荐规格", "数据", "本地集群信息")):
+        raise InvalidResponse("无法识别容量响应结构")
+    spec = body.get("推荐规格")
+    if not isinstance(spec, dict):
+        spec = {}
+    normalized = {}
+    for key in ("CPU", "内存", "磁盘"):
+        value = spec.get(key)
+        if (
+            isinstance(value, (str, int, float))
+            and not isinstance(value, bool)
+            and str(value).strip()
+            and (not isinstance(value, (int, float)) or math.isfinite(value))
+        ):
+            normalized[key] = str(value)
+    missing = [k for k in ("CPU", "内存", "磁盘") if k not in normalized]
+    state = "incomplete" if missing else "success"
+    return (
+        state,
+        ("缺少推荐规格：" + "、".join(missing)) if missing else "",
+        {
+            "raw": body,
+            "spec": normalized,
+            "metric_version": "2026-09-20",
+        },
+    )
+
+
+def summarize_nodes(nodes):
+    groups = defaultdict(lambda: {"count": 0, "warnings": [], "specs": {}})
+    seen = {}
+    identities = set()
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        idc = str(node.get("idc") or "未知机房")
+        group = groups[idc]
+        ip, host = str(node.get("ip") or "").strip(), str(node.get("hostname") or "").strip()
+        identity = f"ip:{ip}" if ip else f"host:{host}" if host else None
+        if identity in seen:
+            old = seen[identity]
+            if old != (idc, host, str(node.get("cpu")), str(node.get("memory"))):
+                group["warnings"].append("重复机器信息冲突，数量待核实")
+                groups[old[0]]["warnings"].append("重复机器信息冲突，数量待核实")
+            continue
+        if identity:
+            seen[identity] = (idc, host, str(node.get("cpu")), str(node.get("memory")))
+            identities.add(identity)
+            group["count"] += 1
+        else:
+            group["warnings"].append("机器身份缺失，数量待核实")
+        spec = f"{node.get('cpu', '?')} 核 / {node.get('memory', '?')} GB"
+        group["specs"][spec] = group["specs"].get(spec, 0) + 1
+    for group in groups.values():
+        group["warnings"] = list(dict.fromkeys(group["warnings"]))
+    return dict(groups), identities
+
+
+def curves(raw, stale_days=7):
+    data = raw.get("数据") if isinstance(raw, dict) else None
+    data = data if isinstance(data, dict) else {}
+    output = []
+    for key, (label, unit) in METRICS.items():
+        pair = data.get(key)
+        warnings, points = [], {}
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or not all(isinstance(x, list) for x in pair)
+        ):
+            warnings.append("历史数据缺失或格式异常")
+        else:
+            if len(pair[0]) != len(pair[1]):
+                warnings.append("日期和值长度不一致，仅展示可配对项")
+            duplicates = set()
+            for day, value in zip(*pair):
+                try:
+                    parsed = date.fromisoformat(day)
+                    if parsed.isoformat() != day:
+                        raise ValueError()
+                except (ValueError, TypeError):
+                    warnings.append("存在非法日期，已隔离")
+                    continue
+                if day in points:
+                    duplicates.add(day)
+                valid = (
+                    isinstance(value, (float, int))
+                    and not isinstance(value, bool)
+                    and math.isfinite(value)
+                    and value >= 0
+                )
+                points[day] = value if valid else None
+                if not valid:
+                    warnings.append("存在无效或缺失值，显示断点")
+            for day in duplicates:
+                points[day] = None
+            if duplicates:
+                warnings.append("重复日期存在歧义，显示断点")
+        ordered = [{"date": k, "value": v} for k, v in sorted(points.items())]
+        valid_points = [p for p in ordered if p["value"] is not None]
+        last = valid_points[-1]["date"] if valid_points else None
+        if last and (date.today() - date.fromisoformat(last)).days > stale_days:
+            warnings.append("历史数据已过旧")
+        if key != "Filesystem space available":
+            warnings.append("使用率数值尺度和聚合口径待确认")
+        output.append(
+            {
+                "key": key,
+                "label": label,
+                "unit": unit,
+                "points": ordered,
+                "valid_count": len(valid_points),
+                "last_date": last,
+                "warnings": list(dict.fromkeys(warnings)),
+            }
+        )
+    return output

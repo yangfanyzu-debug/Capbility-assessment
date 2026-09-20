@@ -1,0 +1,102 @@
+# 集群容量评估 / Capacity Desk
+
+Vue 3 + TypeScript 前端，Python 3.11 + FastAPI API、独立 Worker，SQLAlchemy + MySQL 持久化。提供本地 SQLite **模拟模式**，用于未连接内网时验证完整流程。
+
+需求基线见 [需求与设计方案.md](需求与设计方案.md)。当前包含：系统多选、任务复用、有限重试、历史快照、规格表、三条历史曲线、数据质量提示、日志及 CSV 导出。
+
+## 本地运行
+
+需要 Python 3.11、Node.js 22.12+ 或 24。第一次安装：
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/pip install -r backend/requirements.lock
+npm --prefix frontend ci
+PYTHONPATH=backend .venv/bin/python -m app.init_db
+```
+
+打开三个终端，在仓库根目录分别运行：
+
+```bash
+PYTHONPATH=backend .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8100
+```
+
+```bash
+PYTHONPATH=backend .venv/bin/python -m app.worker
+```
+
+```bash
+npm --prefix frontend run dev -- --port 5174 --strictPort
+```
+
+访问 `http://127.0.0.1:5174`。API 文档位于 `http://127.0.0.1:8100/docs`。默认数据库 `demo.db` 不进入 Git。没有 Worker 时只能查看数据，任务不会执行；三个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
+
+也可执行 `./scripts/dev.sh` 启动三项服务；默认前端 5174、API 8100，已占用端口不会被清理。首次启动前仍须安装依赖并初始化数据库。
+
+## 模拟测试
+
+页面“评估配置”中可选择：正常成功、两轮采集后成功、持续采集、超时、画像结构异常、容量结构异常、推荐磁盘缺失，以及混合场景。将采集间隔设为 2 秒、技术重试基础间隔设为 1 秒可快速观察流程；默认仍为 600 秒与 30 秒。
+
+示例 JSON 只用于模拟。模拟接口会使用所选系统名称、拓扑机器清单，推荐和曲线仍来自示例，因此所有结果必须按模拟数据理解。
+
+重新选择 A：正在运行则关联旧执行，已结束则新建评估。历史任务只读。补充重试保留旧记录；不能直接重试的拓扑结构错误需重新完整评估。配置变化不会重置正在运行任务的预算。
+
+## MySQL 与真实接口配置
+
+只在准备好的目标数据库中初始化；本仓库不包含创建用户、授权或删库脚本。API 和 Worker 必须使用相同环境变量。环境变量由 shell / systemd 注入，程序不自动读取 `.env`。
+
+```bash
+export DATABASE_URL='mysql+pymysql://USER:PASSWORD@HOST:3306/capacity_assessment?charset=utf8mb4'
+export APP_ENVIRONMENT='intranet'
+export PROFILE_URL='http://INTRANET_HOST:9212/osenv/metadata/profile'
+export CAPACITY_URL='http://INTRANET_HOST:9960/osenv/cap/daily'
+export ENABLE_REAL_MODE='true'
+PYTHONPATH=backend .venv/bin/python -m app.init_db
+```
+
+密码的 URL 特殊字符需编码。实际配置不要提交进 Git。真实模式要求 MySQL、两个上游 URL 和显式启用开关。MySQL 应使用 InnoDB；调度通过短事务互斥与唯一键实现，不依赖 MySQL 8 的 SKIP LOCKED。
+
+MySQL 初始化是创建本应用的新表，不负责升级已有表。后续 schema 改动需提供独立迁移。首次部署前需验证目标 MySQL 版本及网络可达性，本地 SQLite 验证不能替代 MySQL 联调。
+
+部署采用 Nginx 静态资源 + `/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。静态资源同源，不依赖外部字体或 CDN。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
+
+## 关键语义
+
+- 数量与机房来自画像节点，容量节点清单用于核对；集群跨机房拆行但只请求一次。
+- 画像异常阻止该系统容量请求，有效系统和集群相互隔离。
+- HTTP 200 且仅非空 `msg`，或 `state=collecting` 才进入采集等待。HTTP 错误不按采集中处理。
+- 首次 + 5 次采集重试；每个采集轮次另有最多 2 次技术重试，因此最坏 18 次 HTTP 请求。技术重试耗尽即终止，不跳到下一采集轮次。
+- 每个请求有总耗时上限；等待不占并发位置。不同配置的活跃任务共享槽位时采用较低并发上限。
+- 执行租约为请求超时加 30 秒。崩溃中断按技术错误计数，过期响应不能覆盖新领取者结果。外部调用不承诺严格恰好一次。
+- 接口地址变化后，旧来源任务不会被新来源 Worker 执行；保留旧配置恢复或创建新评估。
+- 磁盘原字段 `Filesystem space available` 按用户确认解释为“磁盘已用空间每日峰值（GB）”；曲线归属请求集群。CPU、内存原值展示，尺度与聚合口径待确认。
+- 当前磁盘总容量没有来源；推荐规格单机/集群口径未明，暂不计算节省率或剩余容量。
+- 图表读取快照，不请求上游；缺点断线。时间范围以快照最后日期为基准。模拟与真实结果不互相复用。
+- 导出覆盖当前筛选全部结果，附来源与日期；系统画像失败可从独立系统状态清单导出。
+- 响应限制 10 MiB，错误日志限长；原始成功响应只保存在结果快照，不打印在控制台。
+
+## 验证命令
+
+```bash
+.venv/bin/ruff check backend
+.venv/bin/ruff format --check backend
+.venv/bin/pytest -q
+.venv/bin/python -m compileall -q backend/app
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+后端测试使用独立临时数据库，不接触真实接口或 `demo.db`。MySQL 实机联调和内网接口验证需在目标环境完成。
+
+## 目录
+
+```text
+backend/app/       配置、模型、适配、编排、API、Worker
+backend/tests/     异常、重试、并发复用、恢复与导出测试
+frontend/src/      Vue 页面、独立组件、曲线辅助函数
+scripts/           本地运行工具
+```
+
+技术参考：[Vue TypeScript](https://vuejs.org/guide/typescript/overview)、[SQLAlchemy MySQL](https://docs.sqlalchemy.org/en/20/dialects/mysql.html)。
