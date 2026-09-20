@@ -4,11 +4,10 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
-from sqlalchemy import func, select, text
+from sqlalchemy import text
 
-from . import config, db, service
+from . import config, db, service, overview
 from .config import CreateBatch
-from .db import Batch, Link, Run
 
 app = FastAPI(title="系统集群容量评估", version="0.1.0")
 
@@ -55,26 +54,16 @@ def create(request: CreateBatch):
     return call(service.create_batch, request)
 
 
+@app.get("/api/system-activity")
+def system_activity(mode: str = Query("mock", pattern="^(mock|real)$")):
+    return overview.activity(mode, service.active_key)
+
+
 @app.get("/api/batches")
-def history(page: int = Query(1, ge=1), size: int = Query(15, ge=1, le=100)):
-    with db.Session() as session:
-        total = session.scalar(select(func.count()).select_from(Batch))
-        batches = session.scalars(
-            select(Batch).order_by(Batch.created.desc()).offset((page - 1) * size).limit(size)
-        )
-        rows = []
-        for batch in batches:
-            runs = list(session.scalars(select(Run).join(Link).where(Link.batch_id == batch.id)))
-            rows.append(
-                {
-                    "id": batch.id,
-                    "created": batch.created,
-                    "mode": batch.mode,
-                    "systems": [r.system_id for r in runs],
-                    "active": any(r.active_key for r in runs),
-                }
-            )
-        return {"items": rows, "total": total}
+def history(
+    page: int = Query(1, ge=1), size: int = Query(15, ge=1, le=100), q: str = "", outcome: str = ""
+):
+    return overview.history(page, size, q, outcome)
 
 
 @app.get("/api/batches/{batch_id}")

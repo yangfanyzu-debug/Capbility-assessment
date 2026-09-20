@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { Options, System } from "../types";
+import { label, time } from "../api";
+import { duration } from "../experience";
+import type { Activity, Options, System } from "../types";
 const props = defineProps<{
   systems: System[];
+  activity: Record<string, Activity>;
+  activityReady: boolean;
   options: Options;
   realEnabled: boolean;
   submitting: boolean;
@@ -13,11 +17,20 @@ const selected = defineModel<string[]>("selected", { required: true });
 const mode = defineModel<string>("mode", { required: true });
 const picking = defineModel<boolean>("picking", { required: true });
 const systemSearch = ref("");
+const sector = ref("");
+const recentOnly = ref(false);
+const sectors = computed(() => [...new Set(props.systems.map((s) => s.板块))]);
+const plannedReuse = computed(
+  () => selected.value.filter((id) => props.activity[id]?.active).length,
+);
 const visibleSystems = computed(() =>
-  props.systems.filter((s) =>
-    `${s.系统ID} ${s.系统名称} ${s.板块}`
-      .toLowerCase()
-      .includes(systemSearch.value.toLowerCase()),
+  props.systems.filter(
+    (s) =>
+      (!sector.value || s.板块 === sector.value) &&
+      (!recentOnly.value || !!props.activity[s.系统ID]) &&
+      `${s.系统ID} ${s.系统名称} ${s.板块}`
+        .toLowerCase()
+        .includes(systemSearch.value.toLowerCase()),
   ),
 );
 function toggle(id: string) {
@@ -68,8 +81,15 @@ function selectVisible() {
           class="search-input"
           placeholder="搜索系统名称、ID 或板块"
           aria-label="搜索系统"
-        /><button class="text-button" @click="selectVisible">
-          选择搜索结果</button
+        /><select v-model="sector" aria-label="筛选系统板块">
+          <option value="">全部板块</option>
+          <option v-for="item in sectors" :key="item">
+            {{ item }}
+          </option></select
+        ><label class="recent-toggle"
+          ><input type="checkbox" v-model="recentOnly" />最近评估</label
+        ><button class="text-button" @click="selectVisible">
+          选择匹配的 {{ visibleSystems.length }} 个</button
         ><button class="text-button" @click="selected = []">清空</button
         ><span class="muted">共 {{ systems.length }} 个系统</span>
       </div>
@@ -78,6 +98,7 @@ function selectVisible() {
           v-for="system in visibleSystems"
           :key="system.系统ID"
           class="system-choice"
+          :title="system.系统名称"
           :class="{ selected: selected.includes(system.系统ID) }"
           ><input
             type="checkbox"
@@ -85,7 +106,13 @@ function selectVisible() {
             @change="toggle(system.系统ID)"
           /><span
             ><b>{{ system.系统ID }}</b
-            ><span>{{ system.系统名称 }}</span></span
+            ><span>{{ system.系统名称 }}</span
+            ><span
+              v-if="activityReady && activity[system.系统ID]"
+              class="recent-state"
+              >{{ label(activity[system.系统ID]!.status) }} ·
+              {{ time(activity[system.系统ID]!.created) }}</span
+            ></span
           ><small>{{ system.系统重要性级别 }}</small></label
         >
         <p v-if="!visibleSystems.length" class="empty compact">
@@ -93,6 +120,37 @@ function selectVisible() {
         </p>
       </div></template
     >
+    <div v-if="selected.length" class="selection-review">
+      <div class="selected-tags">
+        <button
+          v-for="id in selected"
+          :key="id"
+          :aria-label="`移除系统 ${id}`"
+          @click="toggle(id)"
+        >
+          {{ id }} <span>×</span>
+        </button>
+      </div>
+      <p v-if="activityReady">
+        本次将新建 <b>{{ selected.length - plannedReuse }}</b> 个系统评估，关联
+        <b>{{ plannedReuse }}</b> 个运行中评估。
+      </p>
+      <p v-else>正在查询最近状态；提交时由后台判定新建或关联。</p>
+      <details>
+        <summary>查看各系统执行方式</summary>
+        <p v-for="id in selected" :key="id">
+          {{ id }}：{{
+            !activityReady
+              ? "状态暂不可用，提交时确认"
+              : activity[id]?.active
+                ? "关联正在运行的评估，沿用原配置和次数"
+                : activity[id]
+                  ? "上次已结束，创建新的完整评估"
+                  : "首次评估，创建新任务"
+          }}
+        </p>
+      </details>
+    </div>
     <div class="selection-footer">
       <span v-if="mode === 'mock'" class="mock-badge">模拟数据</span
       ><span>{{
@@ -102,7 +160,7 @@ function selectVisible() {
       }}</span
       ><span class="footer-config"
         >重试 {{ options.collection_retries }} 次 · 间隔
-        {{ options.collection_interval }} 秒</span
+        {{ duration(options.collection_interval) }}</span
       >
     </div>
   </section>

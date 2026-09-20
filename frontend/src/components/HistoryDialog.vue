@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
+import { outcomeLabel } from "../experience";
 import { api, time } from "../api";
 import type { HistoryItem } from "../types";
 const emit = defineEmits<{ close: []; select: [id: string] }>();
@@ -7,19 +8,29 @@ const history = ref<HistoryItem[]>([]);
 const historyPage = ref(1);
 const historyTotal = ref(0);
 const error = ref("");
+const search = ref("");
+const outcome = ref("");
+let revision = 0;
 async function loadHistory() {
+  const token = ++revision;
   try {
     const data = await api<{ items: HistoryItem[]; total: number }>(
-      `/batches?page=${historyPage.value}`,
+      `/batches?page=${historyPage.value}&${new URLSearchParams({ q: search.value, outcome: outcome.value })}`,
     );
+    if (token !== revision) return;
+    error.value = "";
     history.value = data.items;
     historyTotal.value = data.total;
   } catch (e) {
-    error.value = String(e);
+    if (token === revision) error.value = String(e);
   }
 }
 onMounted(loadHistory);
 watch(historyPage, loadHistory);
+watch([search, outcome], () => {
+  historyPage.value = 1;
+  void loadHistory();
+});
 </script>
 <template>
   <div
@@ -41,6 +52,28 @@ watch(historyPage, loadHistory);
         </div>
         <button @click="emit('close')">关闭 ×</button>
       </header>
+      <div class="filter-bar">
+        <input
+          v-model="search"
+          aria-label="搜索历史系统"
+          placeholder="搜索系统名称或 ID"
+        /><select v-model="outcome" aria-label="历史任务状态">
+          <option value="">全部状态</option>
+          <option
+            v-for="state in [
+              'running',
+              'completed',
+              'partial',
+              'failed',
+              'empty',
+            ]"
+            :value="state"
+            :key="state"
+          >
+            {{ outcomeLabel(state) }}
+          </option>
+        </select>
+      </div>
       <button
         v-for="item in history"
         :key="item.id"
@@ -48,13 +81,21 @@ watch(historyPage, loadHistory);
         @click="emit('select', item.id)"
       >
         <span
-          ><b>{{ item.systems.join(" / ") }}</b
+          ><b
+            >{{ item.systems.join(" / ") }}
+            <span v-if="item.supplementary" class="mock-badge"
+              >补充评估</span
+            ></b
+          ><small>{{ time(item.created) }} · {{ item.id.slice(0, 8) }}</small
+          ><small>{{ item.system_names.join(" / ") }}</small
           ><small
-            >{{ time(item.created) }} · {{ item.id.slice(0, 8) }}</small
+            >成功 {{ item.counts.success }} · 集群异常
+            {{ item.counts.failed }} · 画像失败
+            {{ item.profile_failures }}</small
           ></span
         ><span
           >{{ item.mode === "mock" ? "模拟" : "真实" }} ·
-          {{ item.active ? "进行中" : "已结束" }} →</span
+          {{ outcomeLabel(item.outcome) }} →</span
         >
       </button>
       <div v-if="!history.length" class="empty compact">暂无历史任务</div>

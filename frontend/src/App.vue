@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api, label, time } from "./api";
-import type { Batch, Options, System } from "./types";
+import { outcomeLabel } from "./experience";
+import { useResultView } from "./useResultView";
+import type { Activity, Batch, Options, System } from "./types";
 import DetailDrawer from "./components/DetailDrawer.vue";
 import SystemPicker from "./components/SystemPicker.vue";
 import ResultsPanel from "./components/ResultsPanel.vue";
@@ -30,12 +32,29 @@ const environment = ref("local");
 const storage = ref("");
 const currentId = ref(localStorage.getItem("capacity.batch") || "");
 const batch = ref<Batch | null>(null);
-const page = ref(1);
-const q = ref("");
-const status = ref("");
-const moduleFilter = ref("");
-const idc = ref("");
-const systemFilter = ref("");
+const view = useResultView();
+const { page, q, status, moduleFilter, idc, systemFilter } = view;
+const activity = ref<Record<string, Activity>>({});
+const activityReady = ref(false);
+let activityRevision = 0;
+async function refreshActivity() {
+  const token = ++activityRevision;
+  try {
+    const data = await api<Record<string, Activity>>(
+      `/system-activity?mode=${mode.value}`,
+    );
+    if (token === activityRevision) {
+      activity.value = data;
+      activityReady.value = true;
+    }
+  } catch {
+    if (token === activityRevision) activityReady.value = false;
+  }
+}
+watch(mode, () => {
+  activityReady.value = false;
+  void refreshActivity();
+});
 const jobId = ref("");
 const error = ref("");
 const notice = ref("");
@@ -74,18 +93,14 @@ async function loadBatch() {
     if (token === revision) error.value = String(e);
   }
 }
-function selectBatch(id: string) {
+async function selectBatch(id: string) {
+  view.save(currentId.value);
   batch.value = null;
   currentId.value = id;
   localStorage.setItem("capacity.batch", id);
-  page.value = 1;
-  q.value = "";
-  status.value = "";
-  moduleFilter.value = "";
-  idc.value = "";
-  systemFilter.value = "";
+  await view.restore(id);
   historyOpen.value = false;
-  void loadBatch();
+  await loadBatch();
 }
 async function start() {
   if (!selected.value.length || submitting.value) return;
@@ -104,7 +119,8 @@ async function start() {
       ? `已关联运行中的系统：${result.reused.join("、")}，沿用原配置与计数。`
       : "新评估已创建，Worker 将在后台执行。";
     picking.value = false;
-    selectBatch(result.id);
+    await selectBatch(result.id);
+    void refreshActivity();
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -119,7 +135,8 @@ async function retry(id: string) {
       method: "POST",
     });
     notice.value = "补充评估已创建，原始记录保持不变。";
-    selectBatch(result.id);
+    await selectBatch(result.id);
+    void refreshActivity();
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -127,10 +144,17 @@ async function retry(id: string) {
   }
 }
 watch([q, status, moduleFilter, idc, systemFilter], () => {
+  if (view.isRestoring()) return;
   page.value = 1;
+  view.save(currentId.value);
   void loadBatch();
 });
-watch(page, () => void loadBatch());
+watch(page, () => {
+  if (!view.isRestoring()) {
+    view.save(currentId.value);
+    void loadBatch();
+  }
+});
 onMounted(async () => {
   try {
     const [catalog, settings] = await Promise.all([
@@ -148,11 +172,15 @@ onMounted(async () => {
     environment.value = settings.environment;
     storage.value = settings.storage;
     initialized.value = true;
+    await view.restore(currentId.value);
     await loadBatch();
+    await refreshActivity();
   } catch (e) {
     error.value = String(e);
   }
+  let tick = 0;
   timer = window.setInterval(() => {
+    if (++tick % 4 === 0) void refreshActivity();
     if (batch.value?.active || (!batch.value && currentId.value))
       void loadBatch();
   }, 2500);
@@ -191,6 +219,8 @@ onBeforeUnmount(() => window.clearInterval(timer));
         v-model:mode="mode"
         v-model:picking="picking"
         :systems="systems"
+        :activity="activity"
+        :activity-ready="activityReady"
         :options="options"
         :real-enabled="realEnabled"
         :submitting="submitting"
@@ -201,7 +231,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
         <section class="task-heading">
           <div>
             <h2>
-              {{ batch.active ? "评估进行中" : "评估已结束" }}
+              {{ outcomeLabel(batch.outcome) }}
               <span v-if="batch.mode === 'mock'" class="mock-badge"
                 >模拟任务</span
               >
@@ -227,10 +257,13 @@ onBeforeUnmount(() => window.clearInterval(timer));
             <span>等待采集</span><strong>{{ batch.counts.waiting }}</strong
             ><small>到时自动重试</small>
           </button>
-          <div class="stat">
+          <button
+            :class="['stat', { chosen: status === 'attention' }]"
+            @click="status = status === 'attention' ? '' : 'attention'"
+          >
             <span>需要关注</span><strong>{{ batch.counts.failed }}</strong
-            ><small>失败 / 耗尽 / 结果不完整</small>
-          </div>
+            ><small>点击查看失败 / 耗尽 / 不完整</small>
+          </button>
           <div class="stat">
             <span>执行与跳过</span
             ><strong
@@ -241,7 +274,10 @@ onBeforeUnmount(() => window.clearInterval(timer));
         </section>
         <details
           class="system-progress"
-          :open="batch.runs.some((r) => r.status === 'profile_failed')"
+          :open="
+            status === 'attention' ||
+            batch.runs.some((r) => r.status === 'profile_failed')
+          "
         >
           <summary>
             系统执行明细
@@ -263,7 +299,11 @@ onBeforeUnmount(() => window.clearInterval(timer));
               :disabled="submitting"
               @click="retry(run.id)"
             >
-              重试未完成项
+              {{
+                run.status === "profile_failed"
+                  ? "重试画像"
+                  : "重试该系统未完成项"
+              }}
             </button>
           </article>
         </details>
@@ -279,7 +319,9 @@ onBeforeUnmount(() => window.clearInterval(timer));
         />
       </template>
       <section v-else class="welcome-state">
-        <p class="muted">选择系统开始评估。返回的推荐规格、历史曲线与请求记录会保存在同一个任务中。</p>
+        <p class="muted">
+          选择系统开始评估。返回的推荐规格、历史曲线与请求记录会保存在同一个任务中。
+        </p>
       </section>
       <footer class="page-footer">
         <small>{{
@@ -291,14 +333,19 @@ onBeforeUnmount(() => window.clearInterval(timer));
     </main>
     <DetailDrawer
       v-if="jobId"
-      :key="jobId"
       :job-id="jobId"
+      :job-ids="batch?.job_ids || []"
       @open="jobId = $event"
+      @batch="
+        jobId = '';
+        selectBatch($event);
+      "
       @close="jobId = ''"
     />
     <ConfigDialog
       v-if="configOpen"
       v-model="options"
+      :mode="mode"
       @close="configOpen = false"
     />
     <HistoryDialog

@@ -2,43 +2,95 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { api, label, time } from "../api";
 import type { Detail, RequestLog } from "../types";
-import TrendChart from "./TrendChart.vue";
-const props = defineProps<{ jobId: string }>();
-const emit = defineEmits<{ close: []; open: [id: string] }>();
+import ClusterTrends from "./ClusterTrends.vue";
+import { nextAction } from "../experience";
+const props = defineProps<{ jobId: string; jobIds: string[] }>();
+const emit = defineEmits<{
+  close: [];
+  open: [id: string];
+  batch: [id: string];
+}>();
 const detail = ref<Detail | null>(null);
 const logs = ref<RequestLog[]>([]);
 const error = ref("");
 const tab = ref("overview");
 const full = ref(false);
+const days = ref(30),
+  zoom = ref(100);
 const hasMore = ref(false);
 const loadingLogs = ref(false);
 let alive = true;
 const row = computed(() => detail.value?.rows[0]);
+const index = computed(() => props.jobIds.indexOf(props.jobId));
+const previous = computed(() =>
+  index.value > 0 ? props.jobIds[index.value - 1] : null,
+);
+const next = computed(() =>
+  index.value >= 0 ? props.jobIds[index.value + 1] : null,
+);
+const retrying = ref(false);
+async function reassess() {
+  if (!row.value || !detail.value || retrying.value) return;
+  retrying.value = true;
+  try {
+    const result = await api<{ id: string }>("/batches", {
+      method: "POST",
+      body: JSON.stringify({
+        system_ids: [row.value.system_id],
+        mode: row.value.mode,
+        options: detail.value.options,
+      }),
+    });
+    emit("batch", result.id);
+  } catch (e) {
+    error.value = String(e);
+  } finally {
+    retrying.value = false;
+  }
+}
+async function retryCurrent() {
+  if (!row.value || retrying.value) return;
+  retrying.value = true;
+  try {
+    const result = await api<{ id: string }>(
+      `/runs/${row.value.run_id}/retry`,
+      { method: "POST" },
+    );
+    emit("batch", result.id);
+  } catch (e) {
+    error.value = String(e);
+  } finally {
+    retrying.value = false;
+  }
+}
+
 async function loadLogs(reset = false) {
+  const id = props.jobId;
   if (loadingLogs.value) return;
   loadingLogs.value = true;
   try {
     const result = await api<RequestLog[]>(
       `/jobs/${props.jobId}/logs?offset=${reset ? 0 : logs.value.length}`,
     );
-    if (!alive) return;
+    if (!alive || id !== props.jobId) return;
     logs.value = reset ? result : [...logs.value, ...result];
     hasMore.value = result.length === 50;
   } catch (e) {
-    error.value = String(e);
+    if (alive && id === props.jobId) error.value = String(e);
   } finally {
     loadingLogs.value = false;
   }
 }
 async function refresh() {
+  const id = props.jobId;
   try {
     const result = await api<Detail>(`/jobs/${props.jobId}`);
-    if (!alive) return;
+    if (!alive || id !== props.jobId) return;
     detail.value = result;
     error.value = "";
     if (tab.value === "logs") await loadLogs(true);
   } catch (e) {
-    error.value = String(e);
+    if (alive && id === props.jobId) error.value = String(e);
   }
 }
 watch(
@@ -46,6 +98,7 @@ watch(
   () => {
     detail.value = null;
     logs.value = [];
+    hasMore.value = false;
     void refresh();
   },
   { immediate: true },
@@ -85,6 +138,14 @@ onBeforeUnmount(() => {
           </p>
         </div>
         <div class="button-row">
+          <button
+            :disabled="!previous"
+            @click="previous && emit('open', previous)"
+          >
+            上一集群</button
+          ><button :disabled="!next" @click="next && emit('open', next)">
+            下一集群
+          </button>
           <button @click="full = !full">{{ full ? "还原" : "全屏" }}</button
           ><button aria-label="关闭详情" @click="emit('close')">关闭 ×</button>
         </div>
@@ -112,13 +173,70 @@ onBeforeUnmount(() => {
             ><span>评估时间 {{ time(row.evaluated_at) }}</span>
           </div>
           <p v-if="row.note" class="notice">{{ row.note }}</p>
-          <section class="spec-grid">
-            <article v-for="key in ['CPU', '内存', '磁盘']" :key="key">
-              <small>推荐{{ key }}</small
-              ><strong>{{ row.recommendation[key] || "—" }}</strong
-              ><span>接口原始推荐值</span>
-            </article>
+          <section v-if="nextAction(row)" class="action-box">
+            <p>{{ nextAction(row) }}</p>
+            <button
+              v-if="row.requests === 0 && detail.kind === 'capacity'"
+              :disabled="retrying"
+              @click="reassess"
+            >
+              重新完整评估该系统
+            </button>
+            <button
+              v-if="
+                ['failed', 'exhausted', 'incomplete'].includes(row.status) &&
+                row.requests > 0
+              "
+              :disabled="retrying"
+              @click="retryCurrent"
+            >
+              重试该系统未完成项</button
+            ><small
+              v-if="
+                row.requests > 0 &&
+                ['failed', 'exhausted', 'incomplete'].includes(row.status)
+              "
+              >将创建补充评估，并重试该系统全部未完成集群；已成功项沿用原结果。</small
+            ><button
+              v-if="row.status === 'failed' || row.status === 'incomplete'"
+              @click="tab = 'logs'"
+            >
+              查看请求记录
+            </button>
           </section>
+          <h3>当前与推荐规格</h3>
+          <table class="spec-comparison">
+            <thead>
+              <tr>
+                <th>资源</th>
+                <th>当前机器规格分布</th>
+                <th>接口推荐规格</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>CPU / 内存</td>
+                <td>
+                  <p v-for="item in detail.rows" :key="item.idc">
+                    {{ item.idc }}：<span
+                      v-for="(count, spec) in item.specs"
+                      :key="spec"
+                      >{{ spec }} × {{ count }}；</span
+                    >
+                  </p>
+                </td>
+                <td>
+                  {{ row.recommendation.CPU || "—" }} /
+                  {{ row.recommendation.内存 || "—" }}
+                </td>
+              </tr>
+              <tr>
+                <td>磁盘总容量</td>
+                <td>接口未提供</td>
+                <td>{{ row.recommendation.磁盘 || "—" }}</td>
+              </tr>
+            </tbody>
+          </table>
           <p class="muted">
             推荐规格的单机/集群范围待确认，暂不计算节省比例或容量余量。
           </p>
@@ -178,10 +296,10 @@ onBeforeUnmount(() => {
               row.cluster
             }}。CPU、内存口径待确认；磁盘按已用空间每日峰值（GB）解释，不据此自动判断推荐规格是否充足。
           </p>
-          <TrendChart
-            v-for="chart in detail.charts"
-            :key="chart.key"
-            :chart="chart"
+          <ClusterTrends
+            :charts="detail.charts"
+            v-model:days="days"
+            v-model:zoom="zoom"
           />
           <div v-if="!detail.charts.length" class="empty">
             尚未取得历史数据

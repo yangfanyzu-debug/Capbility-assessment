@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Batch } from "../types";
+import { specificWarnings, nextAction } from "../experience";
 import { label, time } from "../api";
 const props = defineProps<{ batch: Batch }>();
 const emit = defineEmits<{ detail: [id: string] }>();
@@ -28,7 +29,8 @@ const exportUrl = computed(
         <p>点击集群查看历史趋势与请求记录；不同机房分别统计。</p>
       </div>
       <div class="button-row">
-        <a :href="exportUrl" class="button">导出筛选结果</a
+        <a :href="exportUrl" class="button"
+          >导出当前筛选 · {{ batch.total }} 条</a
         ><a
           :href="`/api/batches/${batch.id}/export?kind=systems`"
           class="button"
@@ -36,6 +38,9 @@ const exportUrl = computed(
         >
       </div>
     </header>
+    <p class="shared-quality">
+      共同口径说明：CPU、内存使用率尺度和聚合口径待确认；推荐规格保留接口原值。行内仅提示该集群独有的数据问题。
+    </p>
     <div class="filter-bar">
       <input
         v-model="q"
@@ -60,6 +65,7 @@ const exportUrl = computed(
         <option value="">全部状态</option>
         <option
           v-for="v in [
+            'attention',
             'queued',
             'running',
             'collecting',
@@ -120,18 +126,36 @@ const exportUrl = computed(
             <td class="mono">{{ row.recommendation.内存 || "—" }}</td>
             <td class="mono">{{ row.recommendation.磁盘 || "—" }}</td>
             <td>
-              <button class="status-button" @click="emit('detail', row.job_id)">
+              <button
+                class="status-button"
+                :aria-label="`${row.cluster}：${label(row.status)}，查看详情`"
+                @click="emit('detail', row.job_id)"
+              >
                 <span :class="['status', row.status]">{{
                   label(row.status)
                 }}</span></button
               ><small v-if="row.next_at"
                 >第 {{ row.collection_round }} 轮 ·
                 {{ time(row.next_at) }}</small
-              ><small v-else-if="row.warnings.length" class="quality-indicator"
-                >{{ row.warnings.length }} 项质量提示</small
+              ><small
+                v-else-if="specificWarnings(row.warnings).length"
+                class="quality-indicator"
+                >{{ specificWarnings(row.warnings).length }} 项质量提示</small
               ><small v-else-if="row.note" :title="row.note">{{
-                row.note.slice(0, 28)
+                row.note
               }}</small>
+              <small v-if="nextAction(row)" class="action-hint">{{
+                nextAction(row)
+              }}</small>
+              <button
+                v-if="
+                  ['failed', 'incomplete', 'exhausted'].includes(row.status)
+                "
+                class="text-button"
+                @click="emit('detail', row.job_id)"
+              >
+                查看原因与处理
+              </button>
             </td>
           </tr>
         </tbody>

@@ -1,0 +1,121 @@
+.selection-review {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--line-2);
+  border-radius: 4px;
+}
+.selected-tags,
+.trend-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.selected-tags {
+  margin-bottom: 8px;
+}
+.selection-review details {
+  margin-top: 8px;
+}
+.recent-state {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.recent-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.shared-quality {
+  padding: 10px 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.action-hint {
+  white-space: normal;
+  max-width: 240px;
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 5px;
+}
+.action-box {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  background: var(--line-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.action-box p,
+.action-box small {
+  flex-basis: 100%;
+}
+.spec-comparison {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+.spec-comparison th,
+.spec-comparison td {
+  padding: 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  white-space: normal;
+}
+.spec-comparison th {
+  background: var(--line-2);
+}
+.trend-toolbar {
+  padding: 12px 0;
+  justify-content: space-between;
+}
+.trend-toolbar label,
+.interval-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.interval-field input {
+  width: 100%;
+}
+.advanced-settings {
+  margin: 16px 0;
+}
+.advanced-settings summary {
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+.status.exhausted,
+.status.incomplete {
+  background: rgba(161, 92, 0, 0.12);
+  color: var(--warn);
+}
+.drawer-header .button-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 700px) {
+  .trend-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .drawer-header {
+    align-items: flex-start;
+  }
+  .drawer-header .button-row {
+    max-width: 170px;
+  }
+}
+
+.interval-field select {
+  min-width: 80px;
+  flex-shrink: 0;
+}
+.shared-quality {
+  padding-left: 18px;
+  padding-right: 18px;
+}

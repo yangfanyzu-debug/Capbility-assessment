@@ -1,17 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import type { Chart, Point } from "../types";
-import { rangePoints, segments } from "../chart";
-const props = defineProps<{ chart: Chart }>();
-const days = ref(30);
-const zoom = ref(100);
-const hovered = ref<Point | null>(null);
-const points = computed(() => {
-  const available = rangePoints(props.chart.points, days.value);
-  return available.slice(
-    -Math.max(2, Math.ceil((available.length * zoom.value) / 100)),
-  );
-});
+import { segments, windowPoints } from "../chart";
+const props = defineProps<{
+  chart: Chart;
+  days: number;
+  zoom: number;
+  endDate: string;
+  startDate: string;
+  hoverDate: string | null;
+}>();
+const emit = defineEmits<{ hover: [date: string | null] }>();
+const points = computed(() =>
+  windowPoints(
+    props.chart.points,
+    props.days,
+    props.zoom,
+    props.endDate,
+    props.startDate,
+  ),
+);
+const hovered = computed(() =>
+  props.hoverDate ? points.value.find((p) => p.date === props.hoverDate) : null,
+);
 const valid = computed(() => points.value.filter((p) => p.value !== null));
 const max = computed(() => Math.max(...valid.value.map((p) => p.value!), 0));
 const average = computed(() =>
@@ -21,12 +32,18 @@ const average = computed(() =>
       ).toFixed(2)
     : "—",
 );
-const start = computed(() => Date.parse(points.value[0]?.date || "2000-01-01"));
-const span = computed(() =>
-  Math.max(
-    86400000,
-    Date.parse(points.value.at(-1)?.date || "2000-01-01") - start.value,
-  ),
+const end = computed(() => Date.parse(props.endDate));
+const start = computed(() => {
+  const base = props.days
+    ? end.value - (props.days - 1) * 86400000
+    : Date.parse(props.startDate);
+  return end.value - ((end.value - base) * props.zoom) / 100;
+});
+const span = computed(() => Math.max(86400000, end.value - start.value));
+const startLabel = computed(() =>
+  Number.isFinite(start.value)
+    ? new Date(start.value).toISOString().slice(0, 10)
+    : "",
 );
 const x = (p: Point) =>
   55 + ((Date.parse(p.date) - start.value) / span.value) * 700;
@@ -44,15 +61,11 @@ const paths = computed(() =>
       <div>
         <h3>{{ chart.label }}</h3>
         <small
-          >{{ chart.unit }} · {{ chart.valid_count }} 个有效点 · 截止
+          >{{ chart.unit }} · 全部 {{ chart.valid_count }} 点 / 当前
+          {{ valid.length }} 个有效点 · 截止
           {{ chart.last_date || "未知" }}</small
         >
       </div>
-      <select v-model.number="days" aria-label="图表时间范围">
-        <option :value="7">近 7 天</option>
-        <option :value="30">近 30 天</option>
-        <option :value="0">全部数据</option>
-      </select>
     </header>
     <div v-if="!valid.length" class="empty compact">没有可展示的有效数据</div>
     <template v-else>
@@ -61,8 +74,8 @@ const paths = computed(() =>
         ><span
           >区间最大值 <b>{{ max.toFixed(2) }}</b></span
         ><span class="chart-hover" aria-live="polite">{{
-          hovered
-            ? `${hovered.date} · ${hovered.value}`
+          props.hoverDate
+            ? `${props.hoverDate} · ${hovered?.value ?? "无数据"}`
             : "悬停或聚焦数据点查看数值"
         }}</span>
       </div>
@@ -94,29 +107,19 @@ const paths = computed(() =>
           :key="p.date"
           :cx="x(p)"
           :cy="y(p)"
-          r="3"
+          :r="hoverDate === p.date ? 5 : 3"
           tabindex="0"
           :aria-label="`${p.date}: ${p.value}`"
-          @mouseenter="hovered = p"
-          @mouseleave="hovered = null"
-          @focus="hovered = p"
-          @blur="hovered = null"
+          @mouseenter="emit('hover', p.date)"
+          @mouseleave="emit('hover', null)"
+          @focus="emit('hover', p.date)"
+          @blur="emit('hover', null)"
         >
           <title>{{ p.date }}：{{ p.value }}</title>
         </circle>
-        <text x="55" y="199">{{ points[0]?.date }}</text>
-        <text x="755" y="199" text-anchor="end">{{ points.at(-1)?.date }}</text>
+        <text x="55" y="199">{{ startLabel }}</text>
+        <text x="755" y="199" text-anchor="end">{{ endDate }}</text>
       </svg>
-      <label class="zoom-control"
-        >时间缩放
-        <input
-          v-model.number="zoom"
-          type="range"
-          min="10"
-          max="100"
-          aria-label="缩放最近数据范围"
-        /><span>{{ zoom }}%</span></label
-      >
     </template>
     <p v-if="chart.warnings.length" class="quality-note">
       {{ chart.warnings.join("；") }}

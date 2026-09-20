@@ -6,6 +6,7 @@ from sqlalchemy import select
 from . import config, db
 from .db import Batch, Job, Link, Log, Run
 from .parsing import curves, summarize_nodes
+from .overview import summary
 
 
 def systems():
@@ -223,7 +224,11 @@ def batch_data(batch_id, q="", status="", module="", idc="", system_id=""):
             r
             for r in all_rows
             if (not q or q.lower() in f"{r['cluster']} {r['system_id']} {r['system_name']}".lower())
-            and (not status or r["status"] == status)
+            and (
+                not status
+                or r["status"] == status
+                or (status == "attention" and r["status"] in config.RETRYABLE)
+            )
             and (not module or r["module"] == module)
             and (not idc or r["idc"] == idc)
             and (not system_id or r["system_id"] == system_id)
@@ -234,6 +239,7 @@ def batch_data(batch_id, q="", status="", module="", idc="", system_id=""):
             "created": batch.created,
             "mode": batch.mode,
             "active": any(r.active_key for r in runs),
+            "outcome": summary(runs, [(j.kind, j.status) for j in jobs])["outcome"],
             "counts": counts,
             "runs": [
                 {
@@ -255,6 +261,7 @@ def batch_data(batch_id, q="", status="", module="", idc="", system_id=""):
             },
             "rows": rows,
             "total": len(rows),
+            "job_ids": list(dict.fromkeys(r["job_id"] for r in rows)),
         }
 
 

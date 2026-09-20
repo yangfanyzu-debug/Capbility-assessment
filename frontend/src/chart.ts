@@ -22,3 +22,21 @@ export function segments(points: Point[]): Point[][] {
   if (current.length) result.push(current);
   return result;
 }
+
+export function windowPoints(
+  points: Point[],
+  days: number,
+  zoom: number,
+  endDate: string,
+  startDate?: string,
+): Point[] {
+  if (!endDate || !points.length) return [];
+  const end = Date.parse(endDate);
+  const start = days
+    ? end - (days - 1) * 86400000
+    : Date.parse(startDate || points[0]!.date);
+  const zoomStart = end - ((end - start) * zoom) / 100;
+  return points.filter(
+    (p) => Date.parse(p.date) >= zoomStart && Date.parse(p.date) <= end,
+  );
+}

@@ -49,7 +49,15 @@ export interface Run {
   options: Options;
   profile_job_id: string | null;
 }
+export interface Activity {
+  created: number;
+  status: string;
+  active: boolean;
+  run_id: string;
+}
 export interface Batch {
+  outcome: string;
+  job_ids: string[];
   id: string;
   created: number;
   mode: string;
@@ -61,6 +69,11 @@ export interface Batch {
   total: number;
 }
 export interface HistoryItem {
+  outcome: string;
+  counts: Record<string, number>;
+  profile_failures: number;
+  supplementary: boolean;
+  system_names: string[];
   id: string;
   created: number;
   mode: string;

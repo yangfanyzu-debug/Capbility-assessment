@@ -14,6 +14,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json();
 }
 export const labels: Record<string, string> = {
+  attention: "需要关注",
   queued: "排队中",
   running: "请求中",
   collecting: "采集中",
