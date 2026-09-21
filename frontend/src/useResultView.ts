@@ -6,7 +6,7 @@ export function useResultView() {
     moduleFilter = ref(""),
     idc = ref(""),
     systemFilter = ref("");
-  let restoring = false;
+  const restoring = ref(false);
   const snapshot = () => ({
     page: page.value,
     q: q.value,
@@ -16,17 +16,18 @@ export function useResultView() {
     systemFilter: systemFilter.value,
   });
   const save = (id: string) => {
-    if (id && !restoring)
+    if (id && !restoring.value)
       localStorage.setItem(`capacity.view.${id}`, JSON.stringify(snapshot()));
   };
   async function restore(id: string) {
-    restoring = true;
+    restoring.value = true;
     let stored: Record<string, unknown> = {};
     try {
       const parsed = JSON.parse(
         localStorage.getItem(`capacity.view.${id}`) || "{}",
       );
-      if (parsed && typeof parsed === "object") stored = parsed;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        stored = parsed as Record<string, unknown>;
     } catch {
       /* Ignore invalid local view state. */
     }
@@ -44,7 +45,8 @@ export function useResultView() {
       target.value =
         typeof stored[key] === "string" ? (stored[key] as string) : "";
     await nextTick();
-    restoring = false;
+    await nextTick();
+    restoring.value = false;
   }
   return {
     page,
@@ -55,6 +57,6 @@ export function useResultView() {
     systemFilter,
     save,
     restore,
-    isRestoring: () => restoring,
+    isRestoring: () => restoring.value,
   };
 }

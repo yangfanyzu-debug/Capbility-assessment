@@ -8,20 +8,23 @@ from .db import Batch, Job, Link, Run
 
 
 def summary(runs, jobs):
-    counts = {"success": 0, "failed": 0, "waiting": 0, "active": 0, "skipped": 0}
+    counts = {"success": 0, "failed": 0, "waiting": 0, "active": 0, "skipped": 0, "other": 0}
     for kind, status in jobs:
         if kind != "capacity":
             continue
-        key = (
-            "failed"
-            if status in config.RETRYABLE
-            else "waiting"
-            if status == "collecting"
-            else "active"
-            if status in config.ACTIVE
-            else status
-        )
-        counts[key] = counts.get(key, 0) + 1
+        if status in config.RETRYABLE:
+            key = "failed"
+        elif status == "collecting":
+            key = "waiting"
+        elif status in config.ACTIVE:
+            key = "active"
+        elif status == "success":
+            key = "success"
+        elif status == "skipped":
+            key = "skipped"
+        else:
+            key = "other"
+        counts[key] += 1
     profile_failures = sum(r.status == "profile_failed" for r in runs)
     if any(r.active_key for r in runs):
         outcome = "running"
