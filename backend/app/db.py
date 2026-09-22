@@ -14,6 +14,7 @@ from sqlalchemy import (
     inspect,
     text,
 )
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
@@ -104,7 +105,9 @@ class Log(Base):
     collection_round: Mapped[int] = mapped_column(Integer)
     token: Mapped[str] = mapped_column(String(32))
     request_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    response_excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    response_excerpt: Mapped[str | None] = mapped_column(
+        Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True
+    )
     response_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     response_truncated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     error_stage: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -137,23 +140,41 @@ def initialize(target=engine):
 
 def _upgrade_request_logs(target):
     """Additive migration for installations created before request evidence was stored."""
-    current = {column["name"] for column in inspect(target).get_columns("request_logs")}
+    columns = inspect(target).get_columns("request_logs")
+    current = {column["name"] for column in columns}
+    mysql = target.dialect.name == "mysql"
     definitions = {
         "request_payload": "JSON NULL",
-        "response_excerpt": "TEXT NULL",
+        "response_excerpt": "MEDIUMTEXT NULL" if mysql else "TEXT NULL",
         "response_bytes": "INTEGER NULL",
         "response_truncated": "BOOLEAN NULL",
         "error_stage": "VARCHAR(40) NULL",
         "error_type": "VARCHAR(80) NULL",
     }
     missing = [(name, ddl) for name, ddl in definitions.items() if name not in current]
-    if not missing:
+    excerpt_type = next(
+        (
+            column["type"].__class__.__name__.upper()
+            for column in columns
+            if column["name"] == "response_excerpt"
+        ),
+        None,
+    )
+    widen_excerpt = mysql and excerpt_type not in (None, "MEDIUMTEXT", "LONGTEXT")
+    if not missing and not widen_excerpt:
         return
     quote = target.dialect.identifier_preparer.quote
     with target.begin() as connection:
         for name, ddl in missing:
             connection.execute(
                 text(f"ALTER TABLE {quote('request_logs')} ADD COLUMN {quote(name)} {ddl}")
+            )
+        if widen_excerpt:
+            connection.execute(
+                text(
+                    f"ALTER TABLE {quote('request_logs')} "
+                    f"MODIFY COLUMN {quote('response_excerpt')} MEDIUMTEXT NULL"
+                )
             )
 
 

@@ -63,6 +63,13 @@ def test_response_size_limit(monkeypatch):
         call_with_transport(monkeypatch, lambda r: httpx.Response(200, content=b'{"long":1}'))
 
 
+def test_oversized_server_error_remains_retryable(monkeypatch):
+    monkeypatch.setattr(config, "MAX_RESPONSE_BYTES", 4)
+    with pytest.raises(upstream.UpstreamError, match="上限") as caught:
+        call_with_transport(monkeypatch, lambda r: httpx.Response(503, content=b"too-large"))
+    assert caught.value.status == 503 and caught.value.retryable
+
+
 def test_total_timeout(monkeypatch):
     async def handler(request):
         await asyncio.sleep(1.5)

@@ -16,3 +16,14 @@ export function nextAction(row: ResultRow) {
 export function duration(seconds: number) {
   return seconds % 60 === 0 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
 }
+export function preferredModule(
+  current: string,
+  components: { module: string; skipped: boolean }[],
+) {
+  if (components.some((item) => item.module === current)) return current;
+  return (
+    components.find((item) => !item.skipped)?.module ||
+    components[0]?.module ||
+    ""
+  );
+}

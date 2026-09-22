@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api } from "./api";
+import { useResultView } from "./useResultView";
 import type {
   Activity,
+  Batch,
   Options,
   System,
   SystemTask,
   SystemTaskDetail,
 } from "./types";
+import BatchSummary from "./components/BatchSummary.vue";
 import ConfigDialog from "./components/ConfigDialog.vue";
 import DetailDrawer from "./components/DetailDrawer.vue";
+import HistoryDialog from "./components/HistoryDialog.vue";
 import SystemPicker from "./components/SystemPicker.vue";
 import SystemWorkspace from "./components/SystemWorkspace.vue";
 import TaskCenter from "./components/TaskCenter.vue";
@@ -35,6 +39,7 @@ const storage = ref("");
 const initialized = ref(false);
 const pickerOpen = ref(false);
 const configOpen = ref(false);
+const historyOpen = ref(false);
 const submitting = ref(false);
 const activity = ref<Record<string, Activity>>({});
 const activityReady = ref(false);
@@ -46,21 +51,44 @@ const taskStatus = ref("");
 const tasksLoading = ref(false);
 const currentRunId = ref("");
 const currentTask = ref<SystemTaskDetail | null>(null);
+const currentBatchId = ref("");
+const batch = ref<Batch | null>(null);
+const resultView = useResultView();
+const {
+  page: resultPage,
+  q: resultQuery,
+  status: resultStatus,
+  moduleFilter,
+  idc,
+  systemFilter,
+} = resultView;
 const jobId = ref("");
 const error = ref("");
 const notice = ref("");
 let taskRevision = 0;
 let detailRevision = 0;
+let batchRevision = 0;
 let activityRevision = 0;
 let timer = 0;
 let searchTimer = 0;
 
 const currentJobIds = computed(
   () =>
+    batch.value?.job_ids ||
     currentTask.value?.components.flatMap((component) =>
       component.clusters.map((cluster) => cluster.job_id),
-    ) || [],
+    ) ||
+    [],
 );
+
+const resultFilters = () =>
+  new URLSearchParams({
+    q: resultQuery.value,
+    status: resultStatus.value,
+    module: moduleFilter.value,
+    idc: idc.value,
+    system_id: systemFilter.value,
+  });
 
 async function refreshActivity() {
   const token = ++activityRevision;
@@ -115,7 +143,39 @@ async function loadTask() {
   }
 }
 
+async function loadBatch() {
+  if (!currentBatchId.value) return;
+  const token = ++batchRevision;
+  try {
+    const data = await api<Batch>(
+      `/batches/${currentBatchId.value}?${resultFilters()}&page=${resultPage.value}`,
+    );
+    if (token !== batchRevision) return;
+    batch.value = data;
+    const totalPages = Math.max(1, Math.ceil(data.total / 15));
+    if (resultPage.value > totalPages) resultPage.value = totalPages;
+    error.value = "";
+  } catch (reason) {
+    if (token === batchRevision) error.value = String(reason);
+  }
+}
+
+async function selectBatch(id: string) {
+  resultView.save(currentBatchId.value);
+  currentRunId.value = "";
+  currentTask.value = null;
+  jobId.value = "";
+  batch.value = null;
+  currentBatchId.value = id;
+  localStorage.setItem("capacity.batch", id);
+  await resultView.restore(id);
+  historyOpen.value = false;
+  await loadBatch();
+}
+
 async function openTask(id: string) {
+  currentBatchId.value = "";
+  batch.value = null;
   currentRunId.value = id;
   currentTask.value = null;
   jobId.value = "";
@@ -123,6 +183,8 @@ async function openTask(id: string) {
 }
 
 function backToTasks() {
+  currentBatchId.value = "";
+  batch.value = null;
   currentRunId.value = "";
   currentTask.value = null;
   jobId.value = "";
@@ -152,6 +214,7 @@ async function start() {
       : `已创建 ${count} 项系统评估任务。`;
     selected.value = [];
     pickerOpen.value = false;
+    localStorage.setItem("capacity.batch", result.id);
     backToTasks();
     await refreshActivity();
   } catch (reason) {
@@ -182,13 +245,28 @@ watch(mode, () => {
   activityReady.value = false;
   void refreshActivity();
 });
-watch([taskStatus, taskPage], loadTasks);
+watch(taskStatus, () => {
+  if (taskPage.value !== 1) taskPage.value = 1;
+  else void loadTasks();
+});
+watch(taskPage, loadTasks);
 watch(taskQuery, () => {
   window.clearTimeout(searchTimer);
   searchTimer = window.setTimeout(() => {
-    taskPage.value = 1;
-    void loadTasks();
+    if (taskPage.value !== 1) taskPage.value = 1;
+    else void loadTasks();
   }, 250);
+});
+watch([resultQuery, resultStatus, moduleFilter, idc, systemFilter], () => {
+  if (resultView.isRestoring() || !currentBatchId.value) return;
+  resultView.save(currentBatchId.value);
+  if (resultPage.value !== 1) resultPage.value = 1;
+  else void loadBatch();
+});
+watch(resultPage, () => {
+  if (resultView.isRestoring() || !currentBatchId.value) return;
+  resultView.save(currentBatchId.value);
+  void loadBatch();
 });
 
 onMounted(async () => {
@@ -215,7 +293,8 @@ onMounted(async () => {
   let tick = 0;
   timer = window.setInterval(() => {
     if (++tick % 4 === 0) void refreshActivity();
-    void loadTasks();
+    if (!currentRunId.value && !currentBatchId.value) void loadTasks();
+    if (batch.value?.active) void loadBatch();
     if (currentTask.value?.active) void loadTask();
   }, 3000);
 });
@@ -237,7 +316,9 @@ onBeforeUnmount(() => {
           <b>Capacity Desk</b><span>/ 系统容量评估</span>
         </button>
         <div class="button-row">
-          <button v-if="currentRunId" @click="backToTasks">任务中心</button
+          <button v-if="currentRunId || currentBatchId" @click="backToTasks">
+            任务中心</button
+          ><button @click="historyOpen = true">汇总结果</button
           ><button @click="configOpen = true">评估配置</button
           ><button class="primary" @click="pickerOpen = true">
             ＋ 发起新评估
@@ -246,7 +327,17 @@ onBeforeUnmount(() => {
       </header>
       <div v-if="error" class="error" role="alert">
         {{ error
-        }}<button @click="currentRunId ? loadTask() : loadTasks()">重试</button>
+        }}<button
+          @click="
+            currentRunId
+              ? loadTask()
+              : currentBatchId
+                ? loadBatch()
+                : loadTasks()
+          "
+        >
+          重试
+        </button>
       </div>
       <div v-if="notice" class="notice" role="status">
         {{ notice
@@ -258,8 +349,29 @@ onBeforeUnmount(() => {
           ×
         </button>
       </div>
+      <BatchSummary
+        v-if="batch"
+        :batch="batch"
+        v-model:page="resultPage"
+        v-model:q="resultQuery"
+        v-model:status="resultStatus"
+        v-model:module-filter="moduleFilter"
+        v-model:idc="idc"
+        v-model:system-filter="systemFilter"
+        @back="backToTasks"
+        @refresh="loadBatch"
+        @detail="jobId = $event"
+        @system="openTask"
+      />
+      <section
+        v-else-if="currentBatchId"
+        class="loading-workspace"
+        aria-live="polite"
+      >
+        <span></span><b>正在读取批次汇总…</b>
+      </section>
       <SystemWorkspace
-        v-if="currentTask"
+        v-else-if="currentTask"
         :task="currentTask"
         @back="backToTasks"
         @cluster="jobId = $event"
@@ -322,6 +434,11 @@ onBeforeUnmount(() => {
         openTask($event);
       "
       @close="jobId = ''"
+    />
+    <HistoryDialog
+      v-if="historyOpen"
+      @close="historyOpen = false"
+      @select="selectBatch"
     />
   </div>
 </template>

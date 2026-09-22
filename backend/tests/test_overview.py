@@ -66,3 +66,27 @@ def test_system_task_hierarchy(database):
     assert len(es["clusters"]) == 2 and skipped["skipped"]
     listing = service.tasks(q="oqss")
     assert listing["total"] == 1 and listing["items"][0]["id"] == run_id
+
+
+def test_system_tasks_filter_and_page_before_loading_jobs(database):
+    from sqlalchemy import event
+
+    service.create_batch(CreateBatch(system_ids=["OQSS", "AQYY"]))
+    statements = []
+
+    def capture(_connection, _cursor, statement, _parameters, _context, _executemany):
+        statements.append(statement)
+
+    event.listen(database, "before_cursor_execute", capture)
+    try:
+        result = service.tasks(page=2, size=1, status="active")
+    finally:
+        event.remove(database, "before_cursor_execute", capture)
+    assert result["total"] == 2 and len(result["items"]) == 1
+    job_queries = [statement for statement in statements if "FROM jobs" in statement]
+    assert job_queries
+    assert all(
+        "jobs.result" not in statement and "jobs.nodes" not in statement
+        for statement in job_queries
+    )
+    assert service.tasks(q="基础安全")["items"][0]["system_id"] == "AQYY"

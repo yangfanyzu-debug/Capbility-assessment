@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { label, time } from "../api";
+import { preferredModule } from "../experience";
 import type { ComponentTask, SystemTaskDetail } from "../types";
 const props = defineProps<{ task: SystemTaskDetail }>();
 const emit = defineEmits<{
@@ -19,12 +20,17 @@ const current = computed<ComponentTask | undefined>(() =>
   props.task.components.find((item) => item.module === selectedModule.value),
 );
 watch(
-  () => props.task.id,
+  () => [
+    props.task.id,
+    props.task.components
+      .map((item) => `${item.module}:${item.skipped}`)
+      .join("|"),
+  ],
   () => {
-    selectedModule.value =
-      visibleComponents.value[0]?.module ||
-      skippedComponents.value[0]?.module ||
-      "";
+    selectedModule.value = preferredModule(
+      selectedModule.value,
+      props.task.components,
+    );
   },
   { immediate: true },
 );

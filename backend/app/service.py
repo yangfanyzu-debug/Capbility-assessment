@@ -1,7 +1,7 @@
 import hashlib
 import json
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import load_only
 
 from . import config, db
@@ -187,6 +187,22 @@ def _task_summary(run, jobs, updated=None):
 
 def tasks(page=1, size=20, q="", status=""):
     with db.Session() as session:
+        conditions = [Run.environment == config.ENVIRONMENT]
+        if q:
+            needle = q.strip().lower()
+            conditions.append(
+                or_(
+                    func.lower(Run.system_id).contains(needle, autoescape=True),
+                    func.lower(Run.system_name).contains(needle, autoescape=True),
+                )
+            )
+        if status == "active":
+            conditions.append(Run.active_key.is_not(None))
+        elif status == "attention":
+            conditions.append(Run.status.in_(("partial", "profile_failed")))
+        elif status:
+            conditions.append(Run.status == status)
+        total = session.scalar(select(func.count()).select_from(Run).where(*conditions)) or 0
         runs = list(
             session.scalars(
                 select(Run)
@@ -204,35 +220,42 @@ def tasks(page=1, size=20, q="", status=""):
                         Run.note,
                     )
                 )
-                .where(Run.environment == config.ENVIRONMENT)
+                .where(*conditions)
                 .order_by(Run.created.desc())
+                .offset((page - 1) * size)
+                .limit(size)
             )
         )
         jobs_by_run = {}
         if runs:
-            for job in session.scalars(select(Job).where(Job.run_id.in_([run.id for run in runs]))):
+            run_ids = [run.id for run in runs]
+            for job in session.scalars(
+                select(Job)
+                .options(
+                    load_only(
+                        Job.run_id,
+                        Job.kind,
+                        Job.status,
+                        Job.evaluated_at,
+                    )
+                )
+                .where(Job.run_id.in_(run_ids))
+            ):
                 jobs_by_run.setdefault(job.run_id, []).append(job)
-        updated = dict(
-            session.execute(
-                select(Job.run_id, func.max(Log.finished))
-                .join(Log, Log.job_id == Job.id)
-                .group_by(Job.run_id)
-            ).all()
-        )
-        items = []
-        for run in runs:
-            item = _task_summary(run, jobs_by_run.get(run.id, []), updated.get(run.id))
-            haystack = f"{run.system_id} {run.system_name}".lower()
-            matches_status = (
-                not status
-                or item["status"] == status
-                or (status == "active" and item["active"])
-                or (status == "attention" and item["status"] in ("partial", "profile_failed"))
+            updated = dict(
+                session.execute(
+                    select(Job.run_id, func.max(Log.finished))
+                    .join(Log, Log.job_id == Job.id)
+                    .where(Job.run_id.in_(run_ids))
+                    .group_by(Job.run_id)
+                ).all()
             )
-            if q.lower() in haystack and matches_status:
-                items.append(item)
-        start = (page - 1) * size
-        return {"items": items[start : start + size], "total": len(items)}
+        else:
+            updated = {}
+        items = [
+            _task_summary(run, jobs_by_run.get(run.id, []), updated.get(run.id)) for run in runs
+        ]
+        return {"items": items, "total": total}
 
 
 def _component_status(jobs):

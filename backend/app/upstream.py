@@ -64,6 +64,7 @@ async def read_bounded(response):
             raise UpstreamError(
                 "响应超过 10 MiB 上限",
                 response.status_code,
+                retryable=response.status_code == 429 or response.status_code >= 500,
                 response_excerpt=excerpt,
                 response_bytes=response_bytes,
                 response_truncated=truncated,

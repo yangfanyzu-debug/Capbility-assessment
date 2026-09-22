@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { specificWarnings, duration, outcomeLabel } from "./experience";
+import {
+  specificWarnings,
+  duration,
+  outcomeLabel,
+  preferredModule,
+} from "./experience";
 import { windowPoints } from "./chart";
 describe("评估体验", () => {
   it("只移除公共口径提示", () =>
@@ -22,5 +27,20 @@ describe("评估体验", () => {
     );
     expect(windowPoints(points, 1, 100, "2026-09-10")).toEqual(points.slice(2));
     expect(windowPoints([], 30, 100, "")).toEqual([]);
+  });
+  it("画像完成后自动选择首个可评估组件", () => {
+    expect(preferredModule("", [])).toBe("");
+    expect(
+      preferredModule("", [
+        { module: "微服务", skipped: true },
+        { module: "ES", skipped: false },
+      ]),
+    ).toBe("ES");
+    expect(
+      preferredModule("MYSQL", [
+        { module: "ES", skipped: false },
+        { module: "MYSQL", skipped: false },
+      ]),
+    ).toBe("MYSQL");
   });
 });

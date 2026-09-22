@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app import db, service, worker
 from app.config import CreateBatch, Options
-from app.db import Job
+from app.db import Job, Log
 from app.main import app
 from app.upstream import UpstreamError
 
@@ -265,6 +265,14 @@ def test_mysql_schedule_timestamps_use_double_precision():
     statement = str(CreateTable(Job.__table__).compile(dialect=dialect()))
     assert "next_at DOUBLE" in statement
     assert "lease_until DOUBLE" in statement
+
+
+def test_mysql_response_excerpt_uses_mediumtext():
+    from sqlalchemy.dialects.mysql import dialect
+    from sqlalchemy.schema import CreateTable
+
+    statement = str(CreateTable(Log.__table__).compile(dialect=dialect()))
+    assert "response_excerpt MEDIUMTEXT" in statement
 
 
 def test_additive_request_log_migration(tmp_path):
