@@ -2,7 +2,18 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, Double, Integer, String, Text, create_engine, event
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Double,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    event,
+    inspect,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
@@ -92,6 +103,12 @@ class Log(Base):
     attempt: Mapped[int] = mapped_column(Integer)
     collection_round: Mapped[int] = mapped_column(Integer)
     token: Mapped[str] = mapped_column(String(32))
+    request_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    response_excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    response_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    response_truncated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    error_stage: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 
 def make_engine(url):
@@ -112,9 +129,32 @@ Session = sessionmaker(engine, expire_on_commit=False)
 
 def initialize(target=engine):
     Base.metadata.create_all(target)
+    _upgrade_request_logs(target)
     with sessionmaker(target).begin() as session:
         if session.get(Gate, 1) is None:
             session.add(Gate(id=1, revision=0))
+
+
+def _upgrade_request_logs(target):
+    """Additive migration for installations created before request evidence was stored."""
+    current = {column["name"] for column in inspect(target).get_columns("request_logs")}
+    definitions = {
+        "request_payload": "JSON NULL",
+        "response_excerpt": "TEXT NULL",
+        "response_bytes": "INTEGER NULL",
+        "response_truncated": "BOOLEAN NULL",
+        "error_stage": "VARCHAR(40) NULL",
+        "error_type": "VARCHAR(80) NULL",
+    }
+    missing = [(name, ddl) for name, ddl in definitions.items() if name not in current]
+    if not missing:
+        return
+    quote = target.dialect.identifier_preparer.quote
+    with target.begin() as connection:
+        for name, ddl in missing:
+            connection.execute(
+                text(f"ALTER TABLE {quote('request_logs')} ADD COLUMN {quote(name)} {ddl}")
+            )
 
 
 @contextmanager

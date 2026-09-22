@@ -11,6 +11,7 @@ CAPACITY_URL = os.getenv("CAPACITY_URL", "")
 ENVIRONMENT = os.getenv("APP_ENVIRONMENT", "local")
 REAL_ENABLED = os.getenv("ENABLE_REAL_MODE", "false").lower() == "true"
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+LOG_RESPONSE_EXCERPT_BYTES = 64 * 1024
 ACTIVE = ("queued", "running", "collecting", "retry_wait")
 RETRYABLE = ("failed", "exhausted", "incomplete")
 

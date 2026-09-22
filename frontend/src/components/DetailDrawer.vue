@@ -8,7 +8,7 @@ const props = defineProps<{ jobId: string; jobIds: string[] }>();
 const emit = defineEmits<{
   close: [];
   open: [id: string];
-  batch: [id: string];
+  run: [id: string];
 }>();
 const detail = ref<Detail | null>(null);
 const logs = ref<RequestLog[]>([]);
@@ -29,11 +29,37 @@ const next = computed(() =>
   index.value >= 0 ? props.jobIds[index.value + 1] : null,
 );
 const retrying = ref(false);
+const errorLogs = computed(() =>
+  logs.value.filter(
+    (item) =>
+      item.error_stage ||
+      ["failed", "incomplete", "exhausted", "interrupted"].includes(
+        item.outcome,
+      ),
+  ),
+);
+const json = (value: unknown) => JSON.stringify(value, null, 2);
+const bytes = (value: number | null) => {
+  if (value === null) return "大小未知";
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KiB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MiB`;
+};
+const copy = (value: unknown) => navigator.clipboard?.writeText(json(value));
+const stageName = (stage: string | null) =>
+  ({
+    connect: "网络连接",
+    read: "响应读取",
+    http: "HTTP 状态",
+    decode: "JSON 解析",
+    validation: "字段校验",
+    worker: "任务执行",
+  })[stage || ""] || "请求处理";
 async function reassess() {
   if (!row.value || !detail.value || retrying.value) return;
   retrying.value = true;
   try {
-    const result = await api<{ id: string }>("/batches", {
+    const result = await api<{ run_ids: string[] }>("/batches", {
       method: "POST",
       body: JSON.stringify({
         system_ids: [row.value.system_id],
@@ -41,7 +67,7 @@ async function reassess() {
         options: detail.value.options,
       }),
     });
-    emit("batch", result.id);
+    emit("run", result.run_ids[0]!);
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -52,11 +78,11 @@ async function retryCurrent() {
   if (!row.value || retrying.value) return;
   retrying.value = true;
   try {
-    const result = await api<{ id: string }>(
+    const result = await api<{ run_ids: string[] }>(
       `/runs/${row.value.run_id}/retry`,
       { method: "POST" },
     );
-    emit("batch", result.id);
+    emit("run", result.run_ids[0]!);
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -70,11 +96,11 @@ async function loadLogs(reset = false) {
   loadingLogs.value = true;
   try {
     const result = await api<RequestLog[]>(
-      `/jobs/${props.jobId}/logs?offset=${reset ? 0 : logs.value.length}`,
+      `/jobs/${props.jobId}/logs?offset=${reset ? 0 : logs.value.length}&limit=20`,
     );
     if (!alive || id !== props.jobId) return;
     logs.value = reset ? result : [...logs.value, ...result];
-    hasMore.value = result.length === 50;
+    hasMore.value = result.length === 20;
   } catch (e) {
     if (alive && id === props.jobId) error.value = String(e);
   } finally {
@@ -88,7 +114,7 @@ async function refresh() {
     if (!alive || id !== props.jobId) return;
     detail.value = result;
     error.value = "";
-    if (tab.value === "logs") await loadLogs(true);
+    if (["exchange", "errors"].includes(tab.value)) await loadLogs(true);
   } catch (e) {
     if (alive && id === props.jobId) error.value = String(e);
   }
@@ -104,7 +130,7 @@ watch(
   { immediate: true },
 );
 watch(tab, () => {
-  if (tab.value === "logs") void loadLogs(true);
+  if (["exchange", "errors"].includes(tab.value)) void loadLogs(true);
 });
 const timer = window.setInterval(refresh, 4000);
 onBeforeUnmount(() => {
@@ -156,7 +182,8 @@ onBeforeUnmount(() => {
           v-for="item in [
             ['overview', '评估概览'],
             ['trends', '历史趋势'],
-            ['logs', '请求记录'],
+            ['exchange', '请求与响应'],
+            ['errors', '异常日志'],
           ]"
           :key="item[0]"
           :class="{ active: tab === item[0] }"
@@ -199,9 +226,9 @@ onBeforeUnmount(() => {
               >将创建补充评估，并重试该系统全部未完成集群；已成功项沿用原结果。</small
             ><button
               v-if="row.status === 'failed' || row.status === 'incomplete'"
-              @click="tab = 'logs'"
+              @click="tab = 'errors'"
             >
-              查看请求记录
+              查看异常日志
             </button>
           </section>
           <h3>当前与推荐规格</h3>
@@ -305,41 +332,164 @@ onBeforeUnmount(() => {
             尚未取得历史数据
           </div></template
         >
-        <template v-if="tab === 'logs'"
+        <template v-if="tab === 'exchange'"
           ><div class="section-heading">
-            <h3>请求时间线</h3>
+            <div>
+              <h3>请求与响应</h3>
+              <p>按请求倒序排列，默认展开最近一次；响应摘要最多保留 64 KiB。</p>
+            </div>
             <button @click="loadLogs(true)">刷新记录</button>
           </div>
-          <article v-for="log in logs" :key="log.id" class="log-item">
-            <header>
-              <span :class="['status', log.outcome]">{{
-                label(log.outcome)
-              }}</span
-              ><b>第 {{ log.attempt }} 次请求</b
-              ><small
-                >采集轮次 {{ log.collection_round }} · HTTP
-                {{ log.http_status || "—" }}</small
+          <details
+            v-for="(log, logIndex) in logs"
+            :key="log.id"
+            class="exchange-item"
+            :open="logIndex === 0"
+          >
+            <summary>
+              <span
+                ><span :class="['status', log.outcome]">{{
+                  label(log.outcome)
+                }}</span
+                ><b>第 {{ log.attempt }} 次请求</b
+                ><small
+                  >采集轮次 {{ log.collection_round }} ·
+                  {{ time(log.started) }}</small
+                ></span
+              ><span
+                ><small
+                  >HTTP {{ log.http_status || "—" }} ·
+                  {{
+                    log.finished
+                      ? (log.finished - log.started).toFixed(2) + " 秒"
+                      : "执行中"
+                  }}</small
+                ><b>展开</b></span
               >
-            </header>
-            <p>
-              {{ log.message || (log.finished ? "请求已完成" : "等待响应") }}
-            </p>
-            <small
-              >{{ time(log.started) }} ·
-              {{
-                log.finished
-                  ? (log.finished - log.started).toFixed(2) + " 秒"
-                  : "执行中"
-              }}</small
-            >
-          </article>
+            </summary>
+            <div class="exchange-grid">
+              <section>
+                <header>
+                  <b>请求参数</b
+                  ><button
+                    class="text-button"
+                    @click="copy(log.request_payload || detail.request_payload)"
+                  >
+                    复制
+                  </button>
+                </header>
+                <pre>{{
+                  json(log.request_payload || detail.request_payload)
+                }}</pre>
+              </section>
+              <section>
+                <header>
+                  <b>响应摘要</b
+                  ><span
+                    >{{ bytes(log.response_bytes) }}
+                    <em v-if="log.response_truncated">已截断</em></span
+                  >
+                </header>
+                <pre v-if="log.response_excerpt">{{
+                  log.response_excerpt
+                }}</pre>
+                <pre v-else-if="logIndex === 0 && detail.fallback_response">{{
+                  detail.fallback_response.excerpt
+                }}</pre>
+                <p v-else class="empty compact">
+                  {{ log.finished ? "该历史记录未保存响应正文" : "等待响应" }}
+                </p>
+              </section>
+            </div>
+            <p v-if="log.message" class="exchange-message">{{ log.message }}</p>
+          </details>
           <p v-if="!logs.length" class="empty compact">
-            暂无本执行请求记录；沿用结果可通过历史来源追溯。
+            暂无本执行请求记录；当前结果可能沿用了历史成功任务。
           </p>
+          <details
+            v-if="!logs.length && detail.fallback_response"
+            class="exchange-item"
+            open
+          >
+            <summary>
+              <span
+                ><span class="status success">结果快照</span
+                ><b>当前保存的原始结果</b></span
+              >
+              <span
+                ><small>{{ bytes(detail.fallback_response.bytes) }}</small
+                ><b>展开</b></span
+              >
+            </summary>
+            <div class="exchange-grid">
+              <section>
+                <header><b>请求参数</b></header>
+                <pre>{{ json(detail.request_payload) }}</pre>
+              </section>
+              <section>
+                <header>
+                  <b>响应摘要</b
+                  ><span
+                    >{{ bytes(detail.fallback_response.bytes) }}
+                    <em v-if="detail.fallback_response.truncated"
+                      >已截断</em
+                    ></span
+                  >
+                </header>
+                <pre>{{ detail.fallback_response.excerpt }}</pre>
+              </section>
+            </div>
+          </details>
           <button v-if="hasMore" :disabled="loadingLogs" @click="loadLogs()">
             加载更多
           </button></template
         >
+        <template v-if="tab === 'errors'">
+          <div class="section-heading">
+            <div>
+              <h3>异常日志</h3>
+              <p>区分连接、响应、解析和字段校验问题，方便判断是否需要重试。</p>
+            </div>
+            <button @click="loadLogs(true)">刷新记录</button>
+          </div>
+          <article v-for="log in errorLogs" :key="log.id" class="error-log">
+            <header>
+              <span :class="['status', log.outcome]">{{
+                label(log.outcome)
+              }}</span
+              ><b>{{ stageName(log.error_stage) }}</b
+              ><small
+                >第 {{ log.attempt }} 次请求 · {{ time(log.started) }}</small
+              >
+            </header>
+            <dl>
+              <dt>错误类型</dt>
+              <dd>{{ log.error_type || "业务结果异常" }}</dd>
+              <dt>HTTP 状态</dt>
+              <dd>{{ log.http_status || "未收到响应" }}</dd>
+              <dt>异常原因</dt>
+              <dd>{{ log.message || "未提供" }}</dd>
+              <dt>响应证据</dt>
+              <dd>
+                {{
+                  log.response_excerpt
+                    ? `${bytes(log.response_bytes)}${log.response_truncated ? "，已截断" : ""}`
+                    : "无响应正文"
+                }}
+              </dd>
+            </dl>
+            <button
+              v-if="log.response_excerpt"
+              class="text-button"
+              @click="tab = 'exchange'"
+            >
+              查看该请求响应 →
+            </button>
+          </article>
+          <div v-if="!errorLogs.length" class="empty compact">
+            <b>没有异常请求记录</b><span>当前集群的请求均已正常完成。</span>
+          </div>
+        </template>
       </div>
     </section>
   </div>

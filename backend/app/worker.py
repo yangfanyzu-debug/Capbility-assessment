@@ -8,7 +8,7 @@ from . import config, db
 from .db import Job, Log, Run
 from .parsing import InvalidResponse, parse_capacity, parse_profile
 from .service import active_key, settle
-from .upstream import UpstreamError, fetch
+from .upstream import UpstreamError, fetch, request_payload, response_evidence
 
 logger = logging.getLogger("capacity.worker")
 
@@ -88,6 +88,14 @@ def claim(timestamp=None):
                     outcome="running",
                     attempt=job.requests,
                     collection_round=job.collection_round,
+                    request_payload=request_payload(
+                        {
+                            "kind": job.kind,
+                            "system_id": run.system_id,
+                            "module": job.module,
+                            "cluster": job.cluster,
+                        }
+                    ),
                 )
             )
             return {
@@ -115,6 +123,10 @@ def finish(work, body=None, status=None, error=None, timestamp=None):
         run = session.get(Run, job.run_id)
         log = session.scalar(select(Log).where(Log.job_id == job.id, Log.token == job.token))
         log.finished, log.http_status = timestamp, status
+        if body is not None:
+            log.response_excerpt, log.response_bytes, log.response_truncated = response_evidence(
+                body
+            )
         job.token, job.lease_until = None, 0
         if error:
             log.http_status = error.status
@@ -129,6 +141,11 @@ def finish(work, body=None, status=None, error=None, timestamp=None):
             else:
                 job.status = "failed"
             job.note = str(error)[:1000]
+            log.response_excerpt = error.response_excerpt
+            log.response_bytes = error.response_bytes
+            log.response_truncated = error.response_truncated
+            log.error_stage = error.error_stage
+            log.error_type = error.error_type
         else:
             try:
                 if job.kind == "profile":
@@ -152,6 +169,7 @@ def finish(work, body=None, status=None, error=None, timestamp=None):
                         job.status, job.result, job.evaluated_at = state, result, timestamp
             except InvalidResponse as exc:
                 job.status, job.note = "failed", str(exc)
+                log.error_stage, log.error_type = "validation", type(exc).__name__
         log.outcome, log.message = job.status, job.note
         settle(session, run)
         return True
@@ -163,9 +181,16 @@ async def execute(work):
         finish(work, body=body, status=status)
     except UpstreamError as exc:
         finish(work, error=exc)
-    except Exception:
+    except Exception as exc:
         logger.exception("任务执行异常 job=%s", work["id"])
-        finish(work, error=UpstreamError("Worker 内部异常，请查看服务日志"))
+        finish(
+            work,
+            error=UpstreamError(
+                "Worker 内部异常，请查看服务日志",
+                error_stage="worker",
+                error_type=type(exc).__name__,
+            ),
+        )
 
 
 async def main():

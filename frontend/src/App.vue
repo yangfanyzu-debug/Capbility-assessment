@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { api, label, time } from "./api";
-import { outcomeLabel } from "./experience";
-import { useResultView } from "./useResultView";
-import type { Activity, Batch, Options, System } from "./types";
+import { api } from "./api";
+import type {
+  Activity,
+  Options,
+  System,
+  SystemTask,
+  SystemTaskDetail,
+} from "./types";
+import ConfigDialog from "./components/ConfigDialog.vue";
 import DetailDrawer from "./components/DetailDrawer.vue";
 import SystemPicker from "./components/SystemPicker.vue";
-import ResultsPanel from "./components/ResultsPanel.vue";
-import ConfigDialog from "./components/ConfigDialog.vue";
-import HistoryDialog from "./components/HistoryDialog.vue";
+import SystemWorkspace from "./components/SystemWorkspace.vue";
+import TaskCenter from "./components/TaskCenter.vue";
+
 const systems = ref<System[]>([]);
 const selected = ref<string[]>([]);
-const picking = ref(true);
-const configOpen = ref(false);
-const historyOpen = ref(false);
 const options = ref<Options>({
   profile_concurrency: 2,
   capacity_concurrency: 2,
@@ -30,13 +32,36 @@ const mode = ref("mock");
 const realEnabled = ref(false);
 const environment = ref("local");
 const storage = ref("");
-const currentId = ref(localStorage.getItem("capacity.batch") || "");
-const batch = ref<Batch | null>(null);
-const view = useResultView();
-const { page, q, status, moduleFilter, idc, systemFilter } = view;
+const initialized = ref(false);
+const pickerOpen = ref(false);
+const configOpen = ref(false);
+const submitting = ref(false);
 const activity = ref<Record<string, Activity>>({});
 const activityReady = ref(false);
+const tasks = ref<SystemTask[]>([]);
+const taskTotal = ref(0);
+const taskPage = ref(1);
+const taskQuery = ref("");
+const taskStatus = ref("");
+const tasksLoading = ref(false);
+const currentRunId = ref("");
+const currentTask = ref<SystemTaskDetail | null>(null);
+const jobId = ref("");
+const error = ref("");
+const notice = ref("");
+let taskRevision = 0;
+let detailRevision = 0;
 let activityRevision = 0;
+let timer = 0;
+let searchTimer = 0;
+
+const currentJobIds = computed(
+  () =>
+    currentTask.value?.components.flatMap((component) =>
+      component.clusters.map((cluster) => cluster.job_id),
+    ) || [],
+);
+
 async function refreshActivity() {
   const token = ++activityRevision;
   try {
@@ -51,63 +76,70 @@ async function refreshActivity() {
     if (token === activityRevision) activityReady.value = false;
   }
 }
-watch(mode, () => {
-  activityReady.value = false;
-  void refreshActivity();
-});
-const jobId = ref("");
-const error = ref("");
-const notice = ref("");
-const submitting = ref(false);
-const initialized = ref(false);
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil((batch.value?.total || 0) / 15)),
-);
-const finishedSystems = computed(
-  () =>
-    batch.value?.runs.filter((r) => !["queued", "running"].includes(r.status))
-      .length || 0,
-);
-const filters = () =>
-  new URLSearchParams({
-    q: q.value,
-    status: status.value,
-    module: moduleFilter.value,
-    idc: idc.value,
-    system_id: systemFilter.value,
-  });
-let timer = 0;
-let revision = 0;
-async function loadBatch() {
-  if (!currentId.value) return;
-  const token = ++revision;
+
+async function loadTasks() {
+  const token = ++taskRevision;
+  tasksLoading.value = true;
   try {
-    const data = await api<Batch>(
-      `/batches/${currentId.value}?${filters()}&page=${page.value}`,
+    const query = new URLSearchParams({
+      page: String(taskPage.value),
+      size: "20",
+      q: taskQuery.value,
+      status: taskStatus.value,
+    });
+    const data = await api<{ items: SystemTask[]; total: number }>(
+      `/runs?${query}`,
     );
-    if (token !== revision) return;
-    batch.value = data;
-    if (page.value > totalPages.value) page.value = totalPages.value;
+    if (token !== taskRevision) return;
+    tasks.value = data.items;
+    taskTotal.value = data.total;
     error.value = "";
-  } catch (e) {
-    if (token === revision) error.value = String(e);
+  } catch (reason) {
+    if (token === taskRevision) error.value = String(reason);
+  } finally {
+    if (token === taskRevision) tasksLoading.value = false;
   }
 }
-async function selectBatch(id: string) {
-  view.save(currentId.value);
-  batch.value = null;
-  currentId.value = id;
-  localStorage.setItem("capacity.batch", id);
-  await view.restore(id);
-  historyOpen.value = false;
-  await loadBatch();
+
+async function loadTask() {
+  if (!currentRunId.value) return;
+  const token = ++detailRevision;
+  try {
+    const data = await api<SystemTaskDetail>(`/runs/${currentRunId.value}`);
+    if (token === detailRevision) {
+      currentTask.value = data;
+      error.value = "";
+    }
+  } catch (reason) {
+    if (token === detailRevision) error.value = String(reason);
+  }
 }
+
+async function openTask(id: string) {
+  currentRunId.value = id;
+  currentTask.value = null;
+  jobId.value = "";
+  await loadTask();
+}
+
+function backToTasks() {
+  currentRunId.value = "";
+  currentTask.value = null;
+  jobId.value = "";
+  void loadTasks();
+}
+
 async function start() {
   if (!selected.value.length || submitting.value) return;
   submitting.value = true;
   error.value = "";
   try {
-    const result = await api<{ id: string; reused: string[] }>("/batches", {
+    const count = selected.value.length;
+    const result = await api<{
+      id: string;
+      reused: string[];
+      run_ids: string[];
+    }>("/batches", {
       method: "POST",
       body: JSON.stringify({
         system_ids: selected.value,
@@ -116,45 +148,49 @@ async function start() {
       }),
     });
     notice.value = result.reused.length
-      ? `已关联运行中的系统：${result.reused.join("、")}，沿用原配置与计数。`
-      : "新评估已创建，Worker 将在后台执行。";
-    picking.value = false;
-    await selectBatch(result.id);
-    void refreshActivity();
-  } catch (e) {
-    error.value = String(e);
+      ? `已生成 ${count} 项系统任务，其中 ${result.reused.length} 项关联正在运行的评估。`
+      : `已创建 ${count} 项系统评估任务。`;
+    selected.value = [];
+    pickerOpen.value = false;
+    backToTasks();
+    await refreshActivity();
+  } catch (reason) {
+    error.value = String(reason);
   } finally {
     submitting.value = false;
   }
 }
-async function retry(id: string) {
+
+async function retry(runId: string) {
   if (submitting.value) return;
   submitting.value = true;
   try {
-    const result = await api<{ id: string }>(`/runs/${id}/retry`, {
+    const result = await api<{ run_ids: string[] }>(`/runs/${runId}/retry`, {
       method: "POST",
     });
-    notice.value = "补充评估已创建，原始记录保持不变。";
-    await selectBatch(result.id);
+    notice.value = "补充评估已创建，成功集群结果将继续沿用。";
+    await openTask(result.run_ids[0]!);
     void refreshActivity();
-  } catch (e) {
-    error.value = String(e);
+  } catch (reason) {
+    error.value = String(reason);
   } finally {
     submitting.value = false;
   }
 }
-watch([q, status, moduleFilter, idc, systemFilter], () => {
-  if (view.isRestoring()) return;
-  page.value = 1;
-  view.save(currentId.value);
-  void loadBatch();
+
+watch(mode, () => {
+  activityReady.value = false;
+  void refreshActivity();
 });
-watch(page, () => {
-  if (!view.isRestoring()) {
-    view.save(currentId.value);
-    void loadBatch();
-  }
+watch([taskStatus, taskPage], loadTasks);
+watch(taskQuery, () => {
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => {
+    taskPage.value = 1;
+    void loadTasks();
+  }, 250);
 });
+
 onMounted(async () => {
   try {
     const [catalog, settings] = await Promise.all([
@@ -172,37 +208,45 @@ onMounted(async () => {
     environment.value = settings.environment;
     storage.value = settings.storage;
     initialized.value = true;
-    await view.restore(currentId.value);
-    await loadBatch();
-    await refreshActivity();
-  } catch (e) {
-    error.value = String(e);
+    await Promise.all([loadTasks(), refreshActivity()]);
+  } catch (reason) {
+    error.value = String(reason);
   }
   let tick = 0;
   timer = window.setInterval(() => {
     if (++tick % 4 === 0) void refreshActivity();
-    if (batch.value?.active || (!batch.value && currentId.value))
-      void loadBatch();
-  }, 2500);
+    void loadTasks();
+    if (currentTask.value?.active) void loadTask();
+  }, 3000);
 });
-onBeforeUnmount(() => window.clearInterval(timer));
+onBeforeUnmount(() => {
+  window.clearInterval(timer);
+  window.clearTimeout(searchTimer);
+});
 </script>
+
 <template>
   <div class="app-shell">
     <aside class="rail">
-      <span class="rail-brand">CD</span>
-      <span class="rail-env">{{ environment }}</span>
+      <span class="rail-brand">CD</span
+      ><span class="rail-env">{{ environment }}</span>
     </aside>
     <main>
       <header class="topbar">
-        <span class="breadcrumb">运行管理 <span>/</span> 集群容量评估</span>
+        <button class="brand-path" @click="backToTasks">
+          <b>Capacity Desk</b><span>/ 系统容量评估</span>
+        </button>
         <div class="button-row">
-          <button @click="historyOpen = true">历史任务</button
-          ><button class="primary" @click="configOpen = true">评估配置</button>
+          <button v-if="currentRunId" @click="backToTasks">任务中心</button
+          ><button @click="configOpen = true">评估配置</button
+          ><button class="primary" @click="pickerOpen = true">
+            ＋ 发起新评估
+          </button>
         </div>
       </header>
       <div v-if="error" class="error" role="alert">
-        {{ error }} <button @click="loadBatch()">重试加载</button>
+        {{ error
+        }}<button @click="currentRunId ? loadTask() : loadTasks()">重试</button>
       </div>
       <div v-if="notice" class="notice" role="status">
         {{ notice
@@ -214,133 +258,53 @@ onBeforeUnmount(() => window.clearInterval(timer));
           ×
         </button>
       </div>
-      <SystemPicker
-        v-model:selected="selected"
-        v-model:mode="mode"
-        v-model:picking="picking"
-        :systems="systems"
-        :activity="activity"
-        :activity-ready="activityReady"
-        :options="options"
-        :real-enabled="realEnabled"
-        :submitting="submitting"
-        :initialized="initialized"
-        @start="start"
+      <SystemWorkspace
+        v-if="currentTask"
+        :task="currentTask"
+        @back="backToTasks"
+        @cluster="jobId = $event"
+        @retry="retry"
       />
-      <template v-if="batch">
-        <section class="task-heading">
-          <div>
-            <h2>
-              {{ outcomeLabel(batch.outcome) }}
-              <span v-if="batch.mode === 'mock'" class="mock-badge"
-                >模拟任务</span
-              >
-            </h2>
-            <p class="muted">
-              {{ time(batch.created) }} · 批次 {{ batch.id.slice(0, 8) }} · 系统
-              {{ finishedSystems }}/{{ batch.runs.length }}
-            </p>
-          </div>
-          <button @click="loadBatch">刷新进度</button>
-        </section>
-        <section class="stats-grid">
-          <button
-            :class="['stat', { chosen: status === 'success' }]"
-            @click="status = status === 'success' ? '' : 'success'"
-          >
-            <span>评估成功</span><strong>{{ batch.counts.success }}</strong
-            ><small>规格已返回</small></button
-          ><button
-            :class="['stat', { chosen: status === 'collecting' }]"
-            @click="status = status === 'collecting' ? '' : 'collecting'"
-          >
-            <span>等待采集</span><strong>{{ batch.counts.waiting }}</strong
-            ><small>到时自动重试</small>
-          </button>
-          <button
-            :class="['stat', { chosen: status === 'attention' }]"
-            @click="status = status === 'attention' ? '' : 'attention'"
-          >
-            <span>需要关注</span><strong>{{ batch.counts.failed }}</strong
-            ><small>点击查看失败 / 耗尽 / 不完整</small>
-          </button>
-          <div class="stat">
-            <span>执行与跳过</span
-            ><strong
-              >{{ batch.counts.active
-              }}<em>/ {{ batch.counts.skipped }}</em></strong
-            ><small>排队或请求中 / 已跳过</small>
-          </div>
-        </section>
-        <details
-          class="system-progress"
-          :open="
-            status === 'attention' ||
-            batch.runs.some((r) => r.status === 'profile_failed')
-          "
-        >
-          <summary>
-            系统执行明细
-            <span>{{ batch.runs.length }} 个系统 · 画像失败在此查看</span>
-          </summary>
-          <article v-for="run in batch.runs" :key="run.id">
-            <b>{{ run.system_id }}</b
-            ><span>{{ run.system_name }}</span
-            ><span :class="['status', run.status]">{{ label(run.status) }}</span
-            ><small>{{ run.note }}</small
-            ><span v-if="run.parent_id" class="mock-badge">补充评估</span
-            ><button
-              v-if="run.profile_job_id"
-              @click="jobId = run.profile_job_id"
-            >
-              画像记录</button
-            ><button
-              v-if="['profile_failed', 'partial'].includes(run.status)"
-              :disabled="submitting"
-              @click="retry(run.id)"
-            >
-              {{
-                run.status === "profile_failed"
-                  ? "重试画像"
-                  : "重试该系统未完成项"
-              }}
-            </button>
-          </article>
-        </details>
-        <ResultsPanel
-          :batch="batch"
-          v-model:page="page"
-          v-model:q="q"
-          v-model:status="status"
-          v-model:module-filter="moduleFilter"
-          v-model:idc="idc"
-          v-model:system-filter="systemFilter"
-          @detail="jobId = $event"
-        />
-      </template>
-      <section v-else class="welcome-state">
-        <p class="muted">
-          选择系统开始评估。返回的推荐规格、历史曲线与请求记录会保存在同一个任务中。
-        </p>
+      <section
+        v-else-if="currentRunId"
+        class="loading-workspace"
+        aria-live="polite"
+      >
+        <span></span><b>正在读取系统任务…</b>
       </section>
+      <TaskCenter
+        v-else
+        :tasks="tasks"
+        :total="taskTotal"
+        :loading="tasksLoading"
+        v-model:q="taskQuery"
+        v-model:status="taskStatus"
+        v-model:page="taskPage"
+        @open="openTask"
+        @refresh="loadTasks"
+      />
       <footer class="page-footer">
-        <small>{{
+        <span>系统 → 组件 → 集群</span
+        ><small>{{
           storage === "sqlite-demo"
             ? "本地模拟存储 · SQLite"
             : "持久化存储 · MySQL"
         }}</small>
       </footer>
     </main>
-    <DetailDrawer
-      v-if="jobId"
-      :job-id="jobId"
-      :job-ids="batch?.job_ids || []"
-      @open="jobId = $event"
-      @batch="
-        jobId = '';
-        selectBatch($event);
-      "
-      @close="jobId = ''"
+    <SystemPicker
+      v-if="pickerOpen"
+      v-model:selected="selected"
+      v-model:mode="mode"
+      :systems="systems"
+      :activity="activity"
+      :activity-ready="activityReady"
+      :options="options"
+      :real-enabled="realEnabled"
+      :submitting="submitting"
+      :initialized="initialized"
+      @start="start"
+      @close="pickerOpen = false"
     />
     <ConfigDialog
       v-if="configOpen"
@@ -348,10 +312,16 @@ onBeforeUnmount(() => window.clearInterval(timer));
       :mode="mode"
       @close="configOpen = false"
     />
-    <HistoryDialog
-      v-if="historyOpen"
-      @close="historyOpen = false"
-      @select="selectBatch"
+    <DetailDrawer
+      v-if="jobId"
+      :job-id="jobId"
+      :job-ids="currentJobIds"
+      @open="jobId = $event"
+      @run="
+        jobId = '';
+        openTask($event);
+      "
+      @close="jobId = ''"
     />
   </div>
 </template>

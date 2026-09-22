@@ -39,3 +39,30 @@ def test_attention_filters_and_navigation(database):
     assert result["total"] == 2 and len(result["job_ids"]) == 1
     assert all(r["status"] == "incomplete" for r in result["rows"])
     assert service.batch_data(batch, status="success")["job_ids"] == []
+
+
+def test_system_task_hierarchy(database):
+    created = service.create_batch(CreateBatch(system_ids=["OQSS"]))
+    run_id = created["run_ids"][0]
+    before = service.run_data(run_id)
+    assert before["stage"]["key"] == "queued" and not before["progress"]["known"]
+    worker.finish(
+        worker.claim(),
+        body={
+            "组件拓扑": {
+                "ES": {
+                    "a": [{"ip": "1", "idc": "A"}],
+                    "b": [{"ip": "2", "idc": "B"}],
+                },
+                "微服务": {"svc": [{"ip": "3"}]},
+            }
+        },
+        status=200,
+    )
+    detail = service.run_data(run_id)
+    es = next(item for item in detail["components"] if item["module"] == "ES")
+    skipped = next(item for item in detail["components"] if item["module"] == "微服务")
+    assert detail["progress"] == {"completed": 0, "total": 2, "percent": 0, "known": True}
+    assert len(es["clusters"]) == 2 and skipped["skipped"]
+    listing = service.tasks(q="oqss")
+    assert listing["total"] == 1 and listing["items"][0]["id"] == run_id

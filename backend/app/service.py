@@ -1,12 +1,14 @@
 import hashlib
 import json
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.orm import load_only
 
 from . import config, db
 from .db import Batch, Job, Link, Log, Run
 from .parsing import curves, summarize_nodes
 from .overview import summary
+from .upstream import request_payload, response_evidence
 
 
 def systems():
@@ -33,6 +35,7 @@ def create_batch(request):
     ):
         raise ValueError("真实模式需要 MySQL、两个接口地址及 ENABLE_REAL_MODE=true")
     reused = []
+    run_ids = []
     with db.transaction() as session:
         batch = Batch(mode=request.mode)
         session.add(batch)
@@ -54,8 +57,9 @@ def create_batch(request):
                 session.add(run)
                 session.flush()
                 session.add(Job(run_id=run.id, kind="profile"))
+            run_ids.append(run.id)
             session.add(Link(batch_id=batch.id, run_id=run.id))
-        return {"id": batch.id, "reused": reused}
+        return {"id": batch.id, "reused": reused, "run_ids": run_ids}
 
 
 def retry_run(run_id):
@@ -113,7 +117,196 @@ def retry_run(run_id):
                         origin_job_id=job.id if repeat else (job.origin_job_id or job.id),
                     )
                 )
-        return {"id": batch.id, "reused": []}
+        return {"id": batch.id, "reused": [], "run_ids": [run.id]}
+
+
+def _status_counts(jobs):
+    counts = {
+        "queued": 0,
+        "running": 0,
+        "collecting": 0,
+        "retry_wait": 0,
+        "success": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "exhausted": 0,
+        "skipped": 0,
+    }
+    for job in jobs:
+        counts[job.status] = counts.get(job.status, 0) + 1
+    return counts
+
+
+def _progress(jobs):
+    eligible = [job for job in jobs if job.kind == "capacity" and job.status != "skipped"]
+    finished = [job for job in eligible if job.status not in config.ACTIVE]
+    return {
+        "completed": len(finished),
+        "total": len(eligible),
+        "percent": round(len(finished) * 100 / len(eligible)) if eligible else 0,
+        "known": bool(eligible),
+    }
+
+
+def _stage(run, jobs):
+    profile = next((job for job in jobs if job.kind == "profile"), None)
+    if not profile and run.parent_id is None:
+        return {"key": "queued", "label": "等待获取系统画像", "index": 0}
+    if profile and profile.status == "queued":
+        return {"key": "queued", "label": "等待获取系统画像", "index": 0}
+    if profile and profile.status == "running":
+        return {"key": "profile", "label": "正在获取系统画像", "index": 1}
+    if profile and profile.status == "failed":
+        return {"key": "profile_failed", "label": "系统画像失败", "index": 1}
+    capacity = [job for job in jobs if job.kind == "capacity" and job.status != "skipped"]
+    if any(job.status in config.ACTIVE for job in capacity):
+        return {"key": "capacity", "label": "正在评估集群", "index": 3}
+    return {"key": "done", "label": "评估已结束", "index": 4}
+
+
+def _task_summary(run, jobs, updated=None):
+    capacity = [job for job in jobs if job.kind == "capacity"]
+    counts = _status_counts(capacity)
+    return {
+        "id": run.id,
+        "system_id": run.system_id,
+        "system_name": run.system_name,
+        "mode": run.mode,
+        "status": run.status,
+        "note": run.note,
+        "created": run.created,
+        "updated": updated
+        or max([run.created] + [job.evaluated_at for job in jobs if job.evaluated_at]),
+        "parent_id": run.parent_id,
+        "active": bool(run.active_key),
+        "stage": _stage(run, jobs),
+        "progress": _progress(jobs),
+        "counts": counts,
+    }
+
+
+def tasks(page=1, size=20, q="", status=""):
+    with db.Session() as session:
+        runs = list(
+            session.scalars(
+                select(Run)
+                .options(
+                    load_only(
+                        Run.id,
+                        Run.system_id,
+                        Run.system_name,
+                        Run.mode,
+                        Run.environment,
+                        Run.active_key,
+                        Run.created,
+                        Run.parent_id,
+                        Run.status,
+                        Run.note,
+                    )
+                )
+                .where(Run.environment == config.ENVIRONMENT)
+                .order_by(Run.created.desc())
+            )
+        )
+        jobs_by_run = {}
+        if runs:
+            for job in session.scalars(select(Job).where(Job.run_id.in_([run.id for run in runs]))):
+                jobs_by_run.setdefault(job.run_id, []).append(job)
+        updated = dict(
+            session.execute(
+                select(Job.run_id, func.max(Log.finished))
+                .join(Log, Log.job_id == Job.id)
+                .group_by(Job.run_id)
+            ).all()
+        )
+        items = []
+        for run in runs:
+            item = _task_summary(run, jobs_by_run.get(run.id, []), updated.get(run.id))
+            haystack = f"{run.system_id} {run.system_name}".lower()
+            matches_status = (
+                not status
+                or item["status"] == status
+                or (status == "active" and item["active"])
+                or (status == "attention" and item["status"] in ("partial", "profile_failed"))
+            )
+            if q.lower() in haystack and matches_status:
+                items.append(item)
+        start = (page - 1) * size
+        return {"items": items[start : start + size], "total": len(items)}
+
+
+def _component_status(jobs):
+    eligible = [job for job in jobs if job.status != "skipped"]
+    if not eligible:
+        return "skipped"
+    if any(job.status in config.ACTIVE for job in eligible):
+        return "running"
+    failures = [job for job in eligible if job.status in config.RETRYABLE]
+    successes = [job for job in eligible if job.status == "success"]
+    if failures:
+        return "partial" if successes else "failed"
+    return "completed" if successes else "empty"
+
+
+def run_data(run_id):
+    with db.Session() as session:
+        run = session.get(Run, run_id)
+        if not run:
+            raise LookupError("系统评估不存在")
+        jobs = list(
+            session.scalars(
+                select(Job).where(Job.run_id == run.id).order_by(Job.module, Job.cluster)
+            )
+        )
+        grouped = {}
+        for job in jobs:
+            if job.kind == "capacity":
+                grouped.setdefault(job.module, []).append(job)
+        components = []
+        for module, module_jobs in grouped.items():
+            clusters = []
+            for job in module_jobs:
+                rows = job_rows(job, run)
+                clusters.append(
+                    {
+                        "job_id": job.id,
+                        "cluster": job.cluster,
+                        "status": job.status,
+                        "note": job.note,
+                        "requests": job.requests,
+                        "collection_round": job.collection_round,
+                        "next_at": job.next_at
+                        if job.status in ("collecting", "retry_wait")
+                        else None,
+                        "evaluated_at": job.evaluated_at,
+                        "idcs": [row["idc"] for row in rows],
+                        "machine_count": sum(row["count"] for row in rows),
+                        "recommendation": rows[0]["recommendation"] if rows else {},
+                        "rows": rows,
+                    }
+                )
+            components.append(
+                {
+                    "module": module,
+                    "status": _component_status(module_jobs),
+                    "progress": _progress(module_jobs),
+                    "counts": _status_counts(module_jobs),
+                    "clusters": clusters,
+                    "skipped": all(job.status == "skipped" for job in module_jobs),
+                }
+            )
+        profile = next((job for job in jobs if job.kind == "profile"), None)
+        latest = session.scalar(
+            select(func.max(Log.finished))
+            .join(Job, Job.id == Log.job_id)
+            .where(Job.run_id == run.id)
+        )
+        return {
+            **_task_summary(run, jobs, latest),
+            "options": run.options,
+            "profile_job_id": profile.id if profile else None,
+            "components": components,
+        }
 
 
 def settle(session, run):
@@ -272,6 +465,14 @@ def detail(job_id):
             raise LookupError("请求记录不存在")
         run = session.get(Run, job.run_id)
         raw = (job.result or {}).get("raw", {})
+        fallback_excerpt = None
+        if raw:
+            excerpt, size, truncated = response_evidence(raw)
+            fallback_excerpt = {
+                "excerpt": excerpt,
+                "bytes": size,
+                "truncated": truncated,
+            }
         return {
             "rows": job_rows(job, run),
             "kind": job.kind,
@@ -282,6 +483,15 @@ def detail(job_id):
             else [],
             "options": run.options,
             "parent_id": run.parent_id,
+            "request_payload": request_payload(
+                {
+                    "kind": job.kind,
+                    "system_id": run.system_id,
+                    "module": job.module,
+                    "cluster": job.cluster,
+                }
+            ),
+            "fallback_response": fallback_excerpt,
         }
 
 
@@ -306,6 +516,12 @@ def logs(job_id, offset=0, limit=50):
                 "message": record.message,
                 "attempt": record.attempt,
                 "collection_round": record.collection_round,
+                "request_payload": record.request_payload,
+                "response_excerpt": record.response_excerpt,
+                "response_bytes": record.response_bytes,
+                "response_truncated": record.response_truncated,
+                "error_stage": record.error_stage,
+                "error_type": record.error_type,
             }
             for record in records
         ]

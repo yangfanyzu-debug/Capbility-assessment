@@ -68,6 +68,14 @@ def test_success_stops_retry_and_cross_idc_requests_once(database):
     assert {r["idc"] for r in rows} == {"A", "B"}
     assert len({r["job_id"] for r in rows}) == 1
     assert worker.claim() is None
+    log = service.logs(work["id"])[0]
+    assert log["request_payload"] == {
+        "systemId": "OQSS",
+        "module": "ES",
+        "clusterName": "cluster",
+    }
+    assert '"推荐规格"' in log["response_excerpt"]
+    assert log["response_bytes"] > 0 and log["response_truncated"] is False
 
 
 def test_technical_errors_separate_from_collection(database):
@@ -143,8 +151,10 @@ def test_concurrency_global_and_waits_free_slots(database):
 
 def test_http_error_msg_never_treated_as_collecting(database):
     batch = setup_cluster()
-    worker.finish(worker.claim(), error=UpstreamError("HTTP 403", 403, False))
+    work = worker.claim()
+    worker.finish(work, error=UpstreamError("HTTP 403", 403, False))
     assert service.batch_data(batch)["rows"][0]["status"] == "failed"
+    assert service.logs(work["id"])[0]["error_stage"] == "request"
 
 
 def test_export_filter_and_formula_safety(database):
@@ -255,3 +265,27 @@ def test_mysql_schedule_timestamps_use_double_precision():
     statement = str(CreateTable(Job.__table__).compile(dialect=dialect()))
     assert "next_at DOUBLE" in statement
     assert "lease_until DOUBLE" in statement
+
+
+def test_additive_request_log_migration(tmp_path):
+    from sqlalchemy import create_engine, inspect, text
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE request_logs (id INTEGER PRIMARY KEY, job_id VARCHAR(32), "
+                "started DOUBLE, finished DOUBLE, http_status INTEGER, outcome VARCHAR(40), "
+                "message TEXT, attempt INTEGER, collection_round INTEGER, token VARCHAR(32))"
+            )
+        )
+    db.initialize(engine)
+    columns = {column["name"] for column in inspect(engine).get_columns("request_logs")}
+    assert {
+        "request_payload",
+        "response_excerpt",
+        "response_bytes",
+        "response_truncated",
+        "error_stage",
+        "error_type",
+    } <= columns

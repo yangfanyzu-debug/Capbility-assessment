@@ -12,99 +12,96 @@ const props = defineProps<{
   submitting: boolean;
   initialized: boolean;
 }>();
-const emit = defineEmits<{ start: [] }>();
+const emit = defineEmits<{ start: []; close: [] }>();
 const selected = defineModel<string[]>("selected", { required: true });
 const mode = defineModel<string>("mode", { required: true });
-const picking = defineModel<boolean>("picking", { required: true });
 const systemSearch = ref("");
 const sector = ref("");
 const recentOnly = ref(false);
-const sectors = computed(() => [...new Set(props.systems.map((s) => s.板块))]);
+const sectors = computed(() => [
+  ...new Set(props.systems.map((system) => system.板块)),
+]);
 const plannedReuse = computed(
   () => selected.value.filter((id) => props.activity[id]?.active).length,
 );
 const visibleSystems = computed(() =>
   props.systems.filter(
-    (s) =>
-      (!sector.value || s.板块 === sector.value) &&
-      (!recentOnly.value || !!props.activity[s.系统ID]) &&
-      `${s.系统ID} ${s.系统名称} ${s.板块}`
+    (system) =>
+      (!sector.value || system.板块 === sector.value) &&
+      (!recentOnly.value || !!props.activity[system.系统ID]) &&
+      `${system.系统ID} ${system.系统名称} ${system.板块}`
         .toLowerCase()
         .includes(systemSearch.value.toLowerCase()),
   ),
 );
 function toggle(id: string) {
   selected.value = selected.value.includes(id)
-    ? selected.value.filter((x) => x !== id)
+    ? selected.value.filter((item) => item !== id)
     : [...selected.value, id];
 }
 function selectVisible() {
   selected.value = [
     ...new Set([
       ...selected.value,
-      ...visibleSystems.value.map((s) => s.系统ID),
+      ...visibleSystems.value.map((item) => item.系统ID),
     ]),
   ];
 }
 </script>
+
 <template>
-  <section class="selection-panel">
-    <header class="section-heading">
-      <div>
-        <h2>
-          选择评估范围
-          <span class="count-chip">{{ selected.length }} 个系统</span>
-        </h2>
-        <p>运行中的系统自动关联；已完成的系统将创建新评估。</p>
-      </div>
-      <div class="button-row">
-        <select v-model="mode" aria-label="数据模式">
-          <option value="mock">模拟测试</option>
-          <option value="real" :disabled="!realEnabled">
-            真实接口{{ realEnabled ? "" : "（未配置）" }}
-          </option></select
-        ><button @click="picking = !picking">
-          {{ picking ? "收起选择" : "展开选择" }}</button
-        ><button
-          class="primary"
-          :disabled="!selected.length || submitting || !initialized"
-          @click="emit('start')"
-        >
-          {{ submitting ? "正在提交…" : "开始评估 ↗" }}
-        </button>
-      </div>
-    </header>
-    <template v-if="picking"
-      ><div class="picker-toolbar">
+  <div
+    class="overlay centered"
+    @click.self="emit('close')"
+    @keydown.esc="emit('close')"
+  >
+    <section
+      class="picker-modal"
+      v-focus-trap
+      role="dialog"
+      aria-modal="true"
+      aria-label="发起系统评估"
+    >
+      <header class="picker-header">
+        <div>
+          <p class="eyebrow">NEW ASSESSMENT</p>
+          <h2>发起系统评估</h2>
+          <p>可同时选择多个系统，提交后每个系统形成一项独立任务。</p>
+        </div>
+        <button aria-label="关闭系统选择" @click="emit('close')">关闭 ×</button>
+      </header>
+      <div class="picker-controls">
         <input
           v-model="systemSearch"
           class="search-input"
           placeholder="搜索系统名称、ID 或板块"
           aria-label="搜索系统"
-        /><select v-model="sector" aria-label="筛选系统板块">
+        />
+        <select v-model="sector" aria-label="筛选系统板块">
           <option value="">全部板块</option>
-          <option v-for="item in sectors" :key="item">
-            {{ item }}
-          </option></select
-        ><label class="recent-toggle"
-          ><input type="checkbox" v-model="recentOnly" />最近评估</label
-        ><button class="text-button" @click="selectVisible">
-          选择匹配的 {{ visibleSystems.length }} 个</button
-        ><button class="text-button" @click="selected = []">清空</button
-        ><span class="muted">共 {{ systems.length }} 个系统</span>
+          <option v-for="item in sectors" :key="item">{{ item }}</option>
+        </select>
+        <label class="recent-toggle"
+          ><input v-model="recentOnly" type="checkbox" />最近评估</label
+        >
+        <button class="text-button" @click="selectVisible">
+          选择匹配的 {{ visibleSystems.length }} 个
+        </button>
+        <button class="text-button" @click="selected = []">清空</button>
       </div>
-      <div class="system-grid">
+      <div class="system-grid picker-grid">
         <label
           v-for="system in visibleSystems"
           :key="system.系统ID"
           class="system-choice"
-          :title="system.系统名称"
           :class="{ selected: selected.includes(system.系统ID) }"
-          ><input
+        >
+          <input
             type="checkbox"
             :checked="selected.includes(system.系统ID)"
             @change="toggle(system.系统ID)"
-          /><span
+          />
+          <span
             ><b>{{ system.系统ID }}</b
             ><span>{{ system.系统名称 }}</span
             ><span
@@ -113,55 +110,62 @@ function selectVisible() {
               >{{ label(activity[system.系统ID]!.status) }} ·
               {{ time(activity[system.系统ID]!.created) }}</span
             ></span
-          ><small>{{ system.系统重要性级别 }}</small></label
-        >
+          >
+          <small>{{ system.系统重要性级别 }}</small>
+        </label>
         <p v-if="!visibleSystems.length" class="empty compact">
           没有匹配的系统
         </p>
-      </div></template
-    >
-    <div v-if="selected.length" class="selection-review">
-      <div class="selected-tags">
-        <button
-          v-for="id in selected"
-          :key="id"
-          :aria-label="`移除系统 ${id}`"
-          @click="toggle(id)"
-        >
-          {{ id }} <span>×</span>
-        </button>
       </div>
-      <p v-if="activityReady">
-        本次将新建 <b>{{ selected.length - plannedReuse }}</b> 个系统评估，关联
-        <b>{{ plannedReuse }}</b> 个运行中评估。
-      </p>
-      <p v-else>正在查询最近状态；提交时由后台判定新建或关联。</p>
-      <details>
-        <summary>查看各系统执行方式</summary>
-        <p v-for="id in selected" :key="id">
-          {{ id }}：{{
-            !activityReady
-              ? "状态暂不可用，提交时确认"
-              : activity[id]?.active
-                ? "关联正在运行的评估，沿用原配置和次数"
-                : activity[id]
-                  ? "上次已结束，创建新的完整评估"
-                  : "首次评估，创建新任务"
-          }}
-        </p>
-      </details>
-    </div>
-    <div class="selection-footer">
-      <span v-if="mode === 'mock'" class="mock-badge">模拟数据</span
-      ><span>{{
-        mode === "mock"
-          ? "仅验证流程，示例内容不代表生产事实。"
-          : "使用内网真实接口，结果按本次请求保存。"
-      }}</span
-      ><span class="footer-config"
-        >重试 {{ options.collection_retries }} 次 · 间隔
-        {{ duration(options.collection_interval) }}</span
-      >
-    </div>
-  </section>
+      <section class="selection-review">
+        <div class="selected-summary">
+          <div>
+            <b>已选择 {{ selected.length }} 个系统</b>
+            <p v-if="activityReady">
+              新建 {{ selected.length - plannedReuse }} 项，关联
+              {{ plannedReuse }} 项运行中任务
+            </p>
+            <p v-else>提交时由后台确认新建或关联。</p>
+          </div>
+          <div class="selected-tags">
+            <button
+              v-for="id in selected"
+              :key="id"
+              :aria-label="`移除系统 ${id}`"
+              @click="toggle(id)"
+            >
+              {{ id }} ×
+            </button>
+          </div>
+        </div>
+      </section>
+      <footer class="picker-footer">
+        <div>
+          <select v-model="mode" aria-label="数据模式">
+            <option value="mock">模拟测试</option>
+            <option value="real" :disabled="!realEnabled">
+              真实接口{{ realEnabled ? "" : "（未配置）" }}
+            </option></select
+          ><span
+            >采集重试 {{ options.collection_retries }} 次 · 间隔
+            {{ duration(options.collection_interval) }}</span
+          >
+        </div>
+        <div class="button-row">
+          <button @click="emit('close')">取消</button
+          ><button
+            class="primary"
+            :disabled="!selected.length || submitting || !initialized"
+            @click="emit('start')"
+          >
+            {{
+              submitting
+                ? "正在创建任务…"
+                : `创建 ${selected.length} 项系统任务`
+            }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
 </template>

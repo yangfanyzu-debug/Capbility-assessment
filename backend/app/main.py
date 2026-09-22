@@ -59,6 +59,21 @@ def system_activity(mode: str = Query("mock", pattern="^(mock|real)$")):
     return overview.activity(mode, service.active_key)
 
 
+@app.get("/api/runs")
+def runs(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    q: str = "",
+    status: str = "",
+):
+    return service.tasks(page, size, q, status)
+
+
+@app.get("/api/runs/{run_id}")
+def run(run_id: str):
+    return call(service.run_data, run_id)
+
+
 @app.get("/api/batches")
 def history(
     page: int = Query(1, ge=1), size: int = Query(15, ge=1, le=100), q: str = "", outcome: str = ""

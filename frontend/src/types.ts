@@ -55,6 +55,59 @@ export interface Activity {
   active: boolean;
   run_id: string;
 }
+export interface TaskProgress {
+  completed: number;
+  total: number;
+  percent: number;
+  known: boolean;
+}
+export interface TaskStage {
+  key: string;
+  label: string;
+  index: number;
+}
+export interface SystemTask {
+  id: string;
+  system_id: string;
+  system_name: string;
+  mode: string;
+  status: string;
+  note: string;
+  created: number;
+  updated: number;
+  parent_id: string | null;
+  active: boolean;
+  stage: TaskStage;
+  progress: TaskProgress;
+  counts: Record<string, number>;
+}
+export interface ClusterTask {
+  job_id: string;
+  cluster: string;
+  status: string;
+  note: string;
+  requests: number;
+  collection_round: number;
+  next_at: number | null;
+  evaluated_at: number | null;
+  idcs: string[];
+  machine_count: number;
+  recommendation: Record<string, string>;
+  rows: ResultRow[];
+}
+export interface ComponentTask {
+  module: string;
+  status: string;
+  progress: TaskProgress;
+  counts: Record<string, number>;
+  clusters: ClusterTask[];
+  skipped: boolean;
+}
+export interface SystemTaskDetail extends SystemTask {
+  options: Options;
+  profile_job_id: string | null;
+  components: ComponentTask[];
+}
 export interface Batch {
   outcome: string;
   job_ids: string[];
@@ -101,6 +154,12 @@ export interface Detail {
   peers: string[];
   options: Options;
   parent_id: string | null;
+  request_payload: Record<string, unknown>;
+  fallback_response: {
+    excerpt: string;
+    bytes: number;
+    truncated: boolean;
+  } | null;
 }
 export interface RequestLog {
   id: number;
@@ -111,4 +170,10 @@ export interface RequestLog {
   message: string;
   attempt: number;
   collection_round: number;
+  request_payload: Record<string, unknown> | null;
+  response_excerpt: string | null;
+  response_bytes: number | null;
+  response_truncated: boolean | null;
+  error_stage: string | null;
+  error_type: string | null;
 }
