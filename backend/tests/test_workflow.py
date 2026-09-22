@@ -9,11 +9,19 @@ from app.db import Job, Log
 from app.main import app
 from app.upstream import UpstreamError
 
-PROFILE = {"组件拓扑": {"ES": {"cluster": [{"ip": "1", "idc": "A"}, {"ip": "2", "idc": "B"}]}}}
+PROFILE = {
+    "code": "0000",
+    "data": {"组件拓扑": {"ES": {"cluster": [{"ip": "1", "idc": "A"}, {"ip": "2", "idc": "B"}]}}},
+}
 CAPACITY = {
-    "推荐规格": {"CPU": "2c", "内存": "4G", "磁盘": "20Gb"},
-    "本地集群信息": PROFILE["组件拓扑"]["ES"]["cluster"],
-    "数据": {},
+    "code": "0000",
+    "data": {
+        "参照集群": "bpc-kjy-haproxy01",
+        "同城集群": ["bpc-nw-haproxy-1", "bpc-kjy-haproxy01"],
+        "推荐规格": {"CPU": "2c", "内存": "4G", "磁盘": "20Gb"},
+        "本地集群信息": PROFILE["data"]["组件拓扑"]["ES"]["cluster"],
+        "数据": {},
+    },
 }
 
 
@@ -33,7 +41,7 @@ def setup_cluster():
 def test_bad_profile_stops_children(database):
     batch = create()
     work = worker.claim()
-    worker.finish(work, body={"msg": "broken"}, status=200)
+    worker.finish(work, body={"code": "0000", "data": {}}, status=200)
     assert worker.claim() is None
     data = service.batch_data(batch)
     assert data["runs"][0]["status"] == "profile_failed"
@@ -46,7 +54,7 @@ def test_collection_retry_exact_budget_and_spacing(database):
     start = db.now()
     for attempt in range(6):
         assert work["collection_round"] == attempt
-        worker.finish(work, body={"msg": "采集中"}, status=200, timestamp=start)
+        worker.finish(work, body={"code": "0001", "msg": "采集中"}, status=200, timestamp=start)
         if attempt < 5:
             assert worker.claim(timestamp=start + 599) is None
             work = worker.claim(timestamp=start + 600)
@@ -115,7 +123,7 @@ def test_completed_run_is_new_and_history_immutable(database):
 def test_manual_retry_keeps_old_logs_and_result(database):
     first = setup_cluster()
     work = worker.claim()
-    worker.finish(work, body={"state": "invalid"}, status=200)
+    worker.finish(work, body={"code": "0099", "msg": "未知状态"}, status=200)
     old = service.batch_data(first)
     new = service.retry_run(old["runs"][0]["id"])["id"]
     assert service.batch_data(first)["rows"][0]["status"] == "failed"
@@ -140,11 +148,11 @@ def test_expired_lease_cannot_overwrite_recovery(database):
 def test_concurrency_global_and_waits_free_slots(database):
     create(Options(capacity_concurrency=1))
     profile = worker.claim()
-    multi = {"组件拓扑": {"ES": {"a": [{"ip": "1"}], "b": [{"ip": "2"}]}}}
+    multi = {"code": "0000", "data": {"组件拓扑": {"ES": {"a": [{"ip": "1"}], "b": [{"ip": "2"}]}}}}
     worker.finish(profile, body=multi, status=200)
     first = worker.claim()
     assert worker.claim() is None
-    worker.finish(first, body={"msg": "采集中"}, status=200)
+    worker.finish(first, body={"code": "0001", "msg": "采集中"}, status=200)
     second = worker.claim()
     assert second and second["cluster"] != first["cluster"]
 
@@ -161,7 +169,12 @@ def test_export_filter_and_formula_safety(database):
     batch = create()
     worker.finish(
         worker.claim(),
-        body={"组件拓扑": {"ES": {"=danger": [{"ip": "1", "idc": "A"}], "other": [{"ip": "2"}]}}},
+        body={
+            "code": "0000",
+            "data": {
+                "组件拓扑": {"ES": {"=danger": [{"ip": "1", "idc": "A"}], "other": [{"ip": "2"}]}}
+            },
+        },
         status=200,
     )
     client = TestClient(app)
@@ -195,7 +208,10 @@ def test_empty_topology_and_skipped_modules(database):
     batch = create()
     worker.finish(
         worker.claim(),
-        body={"组件拓扑": {"微服务": {"svc": [{"replica": 3}]}, "测试": {"test": []}}},
+        body={
+            "code": "0000",
+            "data": {"组件拓扑": {"微服务": {"svc": [{"replica": 3}]}, "测试": {"test": []}}},
+        },
         status=200,
     )
     assert worker.claim() is None
@@ -205,7 +221,11 @@ def test_empty_topology_and_skipped_modules(database):
 
 def test_topology_failure_not_retried_as_capacity(database):
     batch = create()
-    worker.finish(worker.claim(), body={"组件拓扑": {"ES": {"bad": None}}}, status=200)
+    worker.finish(
+        worker.claim(),
+        body={"code": "0000", "data": {"组件拓扑": {"ES": {"bad": None}}}},
+        status=200,
+    )
     run_id = service.batch_data(batch)["runs"][0]["id"]
     import pytest
 
@@ -252,7 +272,10 @@ def test_mutex_acquired_before_consistent_read(database):
 def test_invalid_optional_reference_fields_do_not_break_details(database):
     setup_cluster()
     work = worker.claim()
-    body = {**CAPACITY, "参照集群": {"bad": "value"}, "同城集群": None}
+    body = {
+        **CAPACITY,
+        "data": {**CAPACITY["data"], "参照集群": {"bad": "value"}, "同城集群": None},
+    }
     worker.finish(work, body=body, status=200)
     detail = service.detail(work["id"])
     assert detail["reference"] is None and detail["peers"] == []

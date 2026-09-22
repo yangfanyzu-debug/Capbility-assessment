@@ -6,20 +6,29 @@ from app.parsing import InvalidResponse, curves, parse_capacity, parse_profile, 
 def test_profile_isolation_and_skips():
     items = parse_profile(
         {
-            "组件拓扑": {
-                "ES": {"valid": [{"ip": "1"}], "broken": None},
-                "微服务": {"svc": [{"replica": 4}]},
-                "测试": {"test": []},
-            }
+            "code": "0000",
+            "data": {
+                "组件拓扑": {
+                    "ES": {"valid": [{"ip": "1"}], "broken": None},
+                    "微服务": {"svc": [{"replica": 4}]},
+                    "测试": {"test": []},
+                }
+            },
         }
     )
     assert [x["status"] for x in items] == ["queued", "failed", "skipped", "skipped"]
     with pytest.raises(InvalidResponse):
-        parse_profile({"msg": "失败"})
-    assert parse_profile({"组件拓扑": {}}) == []
+        parse_profile({"code": "0001", "msg": "失败"})
+    assert parse_profile({"code": "0000", "data": {"组件拓扑": {}}}) == []
 
 
-@pytest.mark.parametrize("body", [{"msg": "采集中"}, {"state": "collecting", "msg": "采集中"}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"code": "0001", "msg": "采集中"},
+        {"code": "0001"},
+    ],
+)
 def test_collecting_formats(body):
     assert parse_capacity(body)[0] == "collecting"
 
@@ -29,9 +38,10 @@ def test_collecting_formats(body):
     [
         [],
         {},
-        {"state": "unknown"},
-        {"msg": "error", "数据": {}},
-        {"state": "collecting", "推荐规格": {}},
+        {"code": "0099"},
+        {"code": "0001", "data": {"推荐规格": {}}},
+        {"code": "0000"},
+        {"code": "0000", "data": []},
     ],
 )
 def test_bad_capacity_is_not_success(body):
@@ -40,7 +50,12 @@ def test_bad_capacity_is_not_success(body):
 
 
 def test_incomplete_spec_not_collecting():
-    state, note, result = parse_capacity({"推荐规格": {"CPU": "2c", "内存": "4G"}, "数据": {}})
+    state, note, result = parse_capacity(
+        {
+            "code": "0000",
+            "data": {"推荐规格": {"CPU": "2c", "内存": "4G"}, "数据": {}},
+        }
+    )
     assert state == "incomplete" and "磁盘" in note
     assert result["spec"] == {"CPU": "2c", "内存": "4G"}
 

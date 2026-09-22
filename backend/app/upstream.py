@@ -75,14 +75,19 @@ async def read_bounded(response):
 
 
 def mock_response(work):
+    """内置模拟响应，与上游同为 {code, data} 信封。
+
+    示例 JSON 文件保存的是完整信封（形如 {"code": "0000", "data": {...}}），
+    因此改写业务字段时要走 body["data"]。
+    """
     scenario = work["options"]["scenario"]
     if work["kind"] == "profile":
         if scenario == "profile_error":
-            return {"msg": "模拟画像异常"}
+            return {"code": "0000", "data": {}}
         profile = json.loads(
             (config.ROOT / "osenv-metadata-profile-response.sample.json").read_text()
         )
-        profile["基础信息"]["系统名"] = work["system_name"]
+        profile["data"]["基础信息"]["系统名"] = work["system_name"]
         return profile
     if scenario == "timeout":
         raise UpstreamError(
@@ -91,10 +96,10 @@ def mock_response(work):
     if scenario == "malformed":
         return ["模拟错误结构"]
     if scenario == "exhausted" or (scenario == "collecting" and work["collection_round"] < 2):
-        return {"msg": "模拟数据采集中"}
+        return {"code": "0001", "msg": "模拟数据采集中"}
     if scenario == "mixed":
         if work["module"] == "ES" and work["collection_round"] < 1:
-            return {"msg": "模拟数据采集中"}
+            return {"code": "0001", "msg": "模拟数据采集中"}
         if work["module"] == "MYSQL":
             raise UpstreamError(
                 "模拟上游 503",
@@ -104,9 +109,9 @@ def mock_response(work):
                 error_type="HTTPError",
             )
     body = json.loads((config.ROOT / "osenv-cap-daily-response.sample.json").read_text())
-    body["本地集群信息"] = copy.deepcopy(work["nodes"])
+    body["data"]["本地集群信息"] = copy.deepcopy(work["nodes"])
     if scenario == "incomplete" or (scenario == "mixed" and work["module"] == "KAFKA"):
-        body["推荐规格"].pop("磁盘", None)
+        body["data"]["推荐规格"].pop("磁盘", None)
     return body
 
 

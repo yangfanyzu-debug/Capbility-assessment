@@ -14,11 +14,32 @@ class InvalidResponse(ValueError):
     pass
 
 
+# osenv 上游统一信封：{"code": "0000", "data": {...}}
+# code 0000 = 采集成功，0001 = 正在采集；data 内为业务正文。
+CODE_OK = "0000"
+CODE_COLLECTING = "0001"
+
+
+def unwrap(body, kind):
+    """校验 osenv 统一信封并返回 data 内容。"""
+    if not isinstance(body, dict):
+        raise InvalidResponse(f"{kind}响应必须是 JSON 对象")
+    code = body.get("code")
+    if code != CODE_OK:
+        raise InvalidResponse(f"{kind}响应 code 非 {CODE_OK}：{str(code)[:80]}")
+    data = body.get("data")
+    if not isinstance(data, dict):
+        raise InvalidResponse(f"{kind}响应 code={CODE_OK} 但 data 不是对象")
+    return data
+
+
 def parse_profile(body):
-    if not isinstance(body, dict) or not isinstance(body.get("组件拓扑"), dict):
+    data = unwrap(body, "画像")
+    topology = data.get("组件拓扑")
+    if not isinstance(topology, dict):
         raise InvalidResponse("缺失组件拓扑或拓扑类型错误")
     jobs = []
-    for module, clusters in body["组件拓扑"].items():
+    for module, clusters in topology.items():
         if not isinstance(clusters, dict):
             jobs.append(
                 dict(
@@ -55,21 +76,23 @@ def parse_profile(body):
 
 
 def parse_capacity(body):
+    """上游统一信封：{"code": "0000"|"0001", "msg": ..., "data": {...}}。
+
+    data 内仍为平铺字段：参照集群 / 同城集群 / 推荐规格 / 数据 / 本地集群信息。
+    """
     if not isinstance(body, dict):
         raise InvalidResponse("容量响应必须是 JSON 对象")
-    state = body.get("state")
-    if "state" in body:
-        if state == "collecting":
-            if any(k in body for k in ("推荐规格", "数据", "本地集群信息")):
-                raise InvalidResponse("采集状态与评估正文矛盾")
-            return "collecting", str(body.get("msg") or "数据采集中"), None
-        if state != "ok":
-            raise InvalidResponse(f"未知容量状态：{str(state)[:80]}")
-    elif set(body) == {"msg"} and isinstance(body["msg"], str) and body["msg"].strip():
-        return "collecting", body["msg"], None
-    elif "msg" in body or not any(k in body for k in ("推荐规格", "数据", "本地集群信息")):
-        raise InvalidResponse("无法识别容量响应结构")
-    spec = body.get("推荐规格")
+
+    code = body.get("code")
+    if code == CODE_COLLECTING:
+        data = body.get("data")
+        if isinstance(data, dict) and any(k in data for k in ("推荐规格", "数据", "本地集群信息")):
+            raise InvalidResponse("采集状态与评估正文矛盾")
+        return "collecting", str(body.get("msg") or "数据采集中"), None
+
+    data = unwrap(body, "容量")
+
+    spec = data.get("推荐规格")
     if not isinstance(spec, dict):
         spec = {}
     normalized = {}
@@ -88,7 +111,7 @@ def parse_capacity(body):
         state,
         ("缺少推荐规格：" + "、".join(missing)) if missing else "",
         {
-            "raw": body,
+            "raw": data,
             "spec": normalized,
             "metric_version": "2026-09-20",
         },

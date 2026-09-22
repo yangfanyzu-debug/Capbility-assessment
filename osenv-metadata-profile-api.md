@@ -6,7 +6,13 @@
 
 > **服务端域名/IP 注意点**：截图中的接口地址为 `http://10.2.64.36:9212/osenv/metadata/profile`，与 `/osenv/cap/daily`（端口 9960）不同；接入前请确认目标环境实际使用的域名或 IP。
 
-响应体无外层业务状态字段（`/osenv/cap/daily` 上的 `state` 信封约定本接口**不沿用**），按字面结构解析即可。
+响应体为统一信封，与 `/osenv/cap/daily` 一致，顶层恒定为 `code` + `data` 两个字段：
+
+| `code` | 含义 | 响应内容 |
+| --- | --- | --- |
+| `0000` | 采集成功 | `data` 内为完整画像，见 4.1~4.5、第 5 节 |
+
+本接口目前只观测到 `0000`；未知 `code` 一律按"数据不可用"处理。
 
 ## 2. 基本信息
 
@@ -39,6 +45,13 @@
 ## 4. 响应参数
 
 ### 4.1 顶层字段
+
+| 字段 | 类型 | 描述 |
+| --- | --- | --- |
+| code | string | 业务状态码，**恒定存在**。`0000` = 采集成功 |
+| data | object | 画像正文，**仅 `code=0000` 时有效** |
+
+`data` 内字段：
 
 | 字段 | 类型 | 描述 |
 | --- | --- | --- |
@@ -124,62 +137,65 @@
 
 ```jsonc
 {
-  "基础信息": {
-    "主机房": "北京东坝机房",
-    "数据中心": [
-      "合肥灾备机房", "北京东坝机房", "合肥库房", "北京南法信机房",
-      "深圳南湾机房", "深圳五联机房", "深圳五联机房1", "深圳五联机房2", "深圳五联机房3"
-    ],
-    "系统名": "s新核心_数据&应用服务",
-    "系统简介": "提供以查询处理和文件处理等为核心的交易驱动型业务系统……",
-    "系统重要性级别": "A+"
-  },
-  "组件拓扑": {
-    "CANAL": {
-      "bjb-dasp-canal-kzx": [
-        /* 共 80 个节点；样例中每节点字段集同 4.3.1 */
-        { "component": "dasp-plat-canal-server", "cpu": "32", "hostname": "bjb-dasp-canal-kzx-0001",
-          "idc": "BJ-NFX", "ip": "26.131.162.1", "memory": 64, "mtype": "V",
-          "os": "Kylin Linux Advanced Server release V10 (Tercel)" }
-        /* ...省略 79 个... */
+  "code": "0000",
+  "data": {
+    "基础信息": {
+      "主机房": "北京东坝机房",
+      "数据中心": [
+        "合肥灾备机房", "北京东坝机房", "合肥库房", "北京南法信机房",
+        "深圳南湾机房", "深圳五联机房", "深圳五联机房1", "深圳五联机房2", "深圳五联机房3"
       ],
-      "bjc-dasp-canal-kzx": [ /* 1 个节点 */ ],
-      "hfa-dasp-canal-kzx": [ /* 1 个节点 */ ]
+      "系统名": "s新核心_数据&应用服务",
+      "系统简介": "提供以查询处理和文件处理等为核心的交易驱动型业务系统……",
+      "系统重要性级别": "A+"
     },
-    /* ...省略 ES / GREATDB / HADOOP / HAPROXY / KAFKA / MYSQL / NGINX / ZOOKEEPER / 容器云 / 应用 ... */
-    "微服务": {
-      "BJ-DB@auth-adapt-mcd": [
-        { "limitCPU": 4, "limitMemory": 8.192, "replica": 2, "serviceName": "auth-adapt-mcd" }
-      ]
-      /* ... */
-    },
-    "测试": { "测试一": [ { "a": 1, "b": 2 }, { "a": 3, "b": 4 }, { "a": 5, "b": 6 } ] }
-  },
-  "链路": [
-    { "fnode": "dasp_ht_haproxy_4", "snode": "dasp-azkaban-mgr-4d86" },
-    { "fnode": "dasp_ht_haproxy_5", "snode": "dasp-app-mgr-d5c7" },
-    { "fnode": "dasp_cym_haproxy_4", "snode": "bjc-dasp-mgr-7384" },
-    { "fnode": "dasp_cym_haproxy_8", "snode": "bjc-dasp-mgr-3174" }
-    /* ...省略 32 条... */
-  ],
-  "集群关系": {
-    "CANAL": [
-      {
-        "clusterName": "dasp-canal-kzx",
-        "nodes": ["bjb-dasp-canal-kzx", "bjc-dasp-canal-kzx", "hfa-dasp-canal-kzx"],
-        "desc": "Canal集群用于数据同步，支持MySQL、Oracle等数据库的binlog解析和数据传输。"
+    "组件拓扑": {
+      "CANAL": {
+        "bjb-dasp-canal-kzx": [
+          /* 共 80 个节点；样例中每节点字段集同 4.3.1 */
+          { "component": "dasp-plat-canal-server", "cpu": "32", "hostname": "bjb-dasp-canal-kzx-0001",
+            "idc": "BJ-NFX", "ip": "26.131.162.1", "memory": 64, "mtype": "V",
+            "os": "Kylin Linux Advanced Server release V10 (Tercel)" }
+          /* ...省略 79 个... */
+        ],
+        "bjc-dasp-canal-kzx": [ /* 1 个节点 */ ],
+        "hfa-dasp-canal-kzx": [ /* 1 个节点 */ ]
       },
-      {
-        "clusterName": "dasp-canal-kzx",
-        "nodes": ["bjb-dasp-canal-kzx", "bjc-dasp-canal-kzx", "hfa-dasp-canal-kzx"],
-        "desc": "Canal集群用于数据同步，支持MySQL、Oracle等数据库的binlog解析和数据传输。"
-        /* 注意：与上一条 clusterName 相同，疑似数据问题 */
-      }
+      /* ...省略 ES / GREATDB / HADOOP / HAPROXY / KAFKA / MYSQL / NGINX / ZOOKEEPER / 容器云 / 应用 ... */
+      "微服务": {
+        "BJ-DB@auth-adapt-mcd": [
+          { "limitCPU": 4, "limitMemory": 8.192, "replica": 2, "serviceName": "auth-adapt-mcd" }
+        ]
+        /* ... */
+      },
+      "测试": { "测试一": [ { "a": 1, "b": 2 }, { "a": 3, "b": 4 }, { "a": 5, "b": 6 } ] }
+    },
+    "链路": [
+      { "fnode": "dasp_ht_haproxy_4", "snode": "dasp-azkaban-mgr-4d86" },
+      { "fnode": "dasp_ht_haproxy_5", "snode": "dasp-app-mgr-d5c7" },
+      { "fnode": "dasp_cym_haproxy_4", "snode": "bjc-dasp-mgr-7384" },
+      { "fnode": "dasp_cym_haproxy_8", "snode": "bjc-dasp-mgr-3174" }
+      /* ...省略 32 条... */
     ],
-    "ES": [
-      { "clusterName": "dasp-es-kzx",
-        "nodes": ["bjb-dasp-es-kzx", "bjc-dasp-es-kzx", "hfa-dasp-es-kzx"] }
-    ]
+    "集群关系": {
+      "CANAL": [
+        {
+          "clusterName": "dasp-canal-kzx",
+          "nodes": ["bjb-dasp-canal-kzx", "bjc-dasp-canal-kzx", "hfa-dasp-canal-kzx"],
+          "desc": "Canal集群用于数据同步，支持MySQL、Oracle等数据库的binlog解析和数据传输。"
+        },
+        {
+          "clusterName": "dasp-canal-kzx",
+          "nodes": ["bjb-dasp-canal-kzx", "bjc-dasp-canal-kzx", "hfa-dasp-canal-kzx"],
+          "desc": "Canal集群用于数据同步，支持MySQL、Oracle等数据库的binlog解析和数据传输。"
+          /* 注意：与上一条 clusterName 相同，疑似数据问题 */
+        }
+      ],
+      "ES": [
+        { "clusterName": "dasp-es-kzx",
+          "nodes": ["bjb-dasp-es-kzx", "bjc-dasp-es-kzx", "hfa-dasp-es-kzx"] }
+      ]
+    }
   }
 }
 ```
@@ -188,12 +204,13 @@
 
 | 返回码 | 描述 |
 | --- | --- |
-| 200 | 请求成功；本接口无业务状态字段，按响应体结构直接解析 |
+| 200 | 请求成功；业务状态由响应体顶层 `code` 表达（本接口目前只观测到 `0000`） |
 
 调用方解析建议：
 
-1. 进 200 分支后直接读 `基础信息` / `组件拓扑` / `链路` / `集群关系`，**不要假设有 `state` 字段**。
-2. 防御性读取：`组件拓扑` / `链路` / `集群关系` 可能为空对象或数组，必须容忍。
+1. 先判 `code`：非 `0000` 按"数据不可用"处理。
+2. 进 `0000` 后读 `data` 下的 `基础信息` / `组件拓扑` / `链路` / `集群关系`。
+3. 防御性读取：`组件拓扑` / `链路` / `集群关系` 可能为空对象或数组，必须容忍。
 
 ## 7. 与 `/osenv/cap/daily` 的差异
 
@@ -202,7 +219,7 @@
 | 入参 | `systemId` / `module` / `clusterName` | 仅 `systemId` |
 | 输出 | 容量评估（参照集群、推荐规格、90 天趋势等） | 系统画像（拓扑、链路、集群关系） |
 | 数据规模 | 单集群级，单接口响应较小 | 全系统级，单接口响应可能上千节点 |
-| `state` 取值 | 截图实现尚无（目标契约见 cap-daily 文档） | 本接口不沿用此约定 |
+| `code` 取值 | `0000` 成功 / `0001` 采集中 | 目前只观测到 `0000`，采集等待未出现 |
 
 ## 8. 待确认事项
 

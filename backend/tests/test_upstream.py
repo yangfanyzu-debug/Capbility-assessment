@@ -34,16 +34,18 @@ def test_real_transport_uses_cluster_request_fields(monkeypatch):
             "module": "ES",
             "clusterName": "cluster-a",
         }
-        return httpx.Response(200, json={"msg": "采集中"})
+        return httpx.Response(200, json={"code": "0001", "msg": "采集中"})
 
-    assert call_with_transport(monkeypatch, handler) == (200, {"msg": "采集中"})
+    assert call_with_transport(monkeypatch, handler) == (200, {"code": "0001", "msg": "采集中"})
 
 
 def test_non_200_msg_is_error_and_retry_after_respected(monkeypatch):
     with pytest.raises(upstream.UpstreamError) as caught:
         call_with_transport(
             monkeypatch,
-            lambda r: httpx.Response(429, json={"msg": "采集中"}, headers={"Retry-After": "90"}),
+            lambda r: httpx.Response(
+                429, json={"code": "0001", "msg": "采集中"}, headers={"Retry-After": "90"}
+            ),
         )
     assert caught.value.status == 429 and caught.value.retryable and caught.value.retry_after == 90
     assert '"msg":"采集中"' in caught.value.response_excerpt.replace(" ", "")
