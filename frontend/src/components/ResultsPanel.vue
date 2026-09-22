@@ -14,9 +14,10 @@ const systemFilter = defineModel<string>("systemFilter", { required: true });
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(props.batch.total / 15)),
 );
+const apiBase = `${import.meta.env.BASE_URL}api`;
 const exportUrl = computed(
   () =>
-    `/api/batches/${props.batch.id}/export?${new URLSearchParams({ q: q.value, status: status.value, module: moduleFilter.value, idc: idc.value, system_id: systemFilter.value })}`,
+    `${apiBase}/batches/${props.batch.id}/export?${new URLSearchParams({ q: q.value, status: status.value, module: moduleFilter.value, idc: idc.value, system_id: systemFilter.value })}`,
 );
 </script>
 <template>
@@ -32,7 +33,7 @@ const exportUrl = computed(
         <a :href="exportUrl" class="button"
           >导出当前筛选 · {{ batch.total }} 条</a
         ><a
-          :href="`/api/batches/${batch.id}/export?kind=systems`"
+          :href="`${apiBase}/batches/${batch.id}/export?kind=systems`"
           class="button"
           >导出系统状态</a
         >
