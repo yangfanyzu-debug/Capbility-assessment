@@ -186,7 +186,7 @@ def batch_data(batch_id, q="", status="", module="", idc="", system_id=""):
         runs = list(
             session.scalars(
                 select(Run)
-                .join(Link)
+                .join(Link, Link.run_id == Run.id)
                 .where(Link.batch_id == batch_id)
                 .order_by(Run.created, Run.system_id)
             )

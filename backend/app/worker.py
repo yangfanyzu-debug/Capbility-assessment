@@ -52,7 +52,7 @@ def claim(timestamp=None):
         running = list(session.scalars(select(Job).where(Job.status == "running")))
         candidates = session.scalars(
             select(Job)
-            .join(Run)
+            .join(Run, Run.id == Job.run_id)
             .where(
                 Job.status.in_(("queued", "collecting", "retry_wait")),
                 Job.next_at <= timestamp,

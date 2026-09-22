@@ -219,6 +219,8 @@ def test_mysql_schema_compiles_without_sqlite_specific_types():
     for table in db.Base.metadata.sorted_tables:
         statement = str(CreateTable(table).compile(dialect=dialect()))
         assert "CREATE TABLE" in statement
+        # 内网 MySQL 禁用外键，模型里不得再声明 ForeignKey
+        assert "FOREIGN KEY" not in statement
 
 
 def test_mutex_acquired_before_consistent_read(database):

@@ -2,7 +2,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, Double, ForeignKey, Integer, String, Text, create_engine, event
+from sqlalchemy import JSON, Double, Integer, String, Text, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
@@ -20,6 +20,9 @@ class Base(DeclarativeBase):
     pass
 
 
+# 内网 MySQL 禁用外键，跨表引用（batch_runs / jobs / request_logs）只用普通列表达，
+# 引用完整性由应用层保证：父行先 flush 再写子行，且全仓库没有删除语句。
+# 引用列必须显式给出 String 长度，否则 MySQL 编译出无长度的 VARCHAR。
 class Gate(Base):
     __tablename__ = "scheduler_gate"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -52,14 +55,14 @@ class Run(Base):
 
 class Link(Base):
     __tablename__ = "batch_runs"
-    batch_id: Mapped[str] = mapped_column(ForeignKey("batches.id"), primary_key=True)
-    run_id: Mapped[str] = mapped_column(ForeignKey("system_runs.id"), primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(32), primary_key=True)
 
 
 class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
-    run_id: Mapped[str] = mapped_column(ForeignKey("system_runs.id"), index=True)
+    run_id: Mapped[str] = mapped_column(String(32), index=True)
     kind: Mapped[str] = mapped_column(String(20))
     module: Mapped[str] = mapped_column(String(255), default="")
     cluster: Mapped[str] = mapped_column(String(255), default="")
@@ -80,7 +83,7 @@ class Job(Base):
 class Log(Base):
     __tablename__ = "request_logs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), index=True)
+    job_id: Mapped[str] = mapped_column(String(32), index=True)
     started: Mapped[float] = mapped_column(Double)
     finished: Mapped[float | None] = mapped_column(Double, nullable=True)
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -98,7 +101,6 @@ def make_engine(url):
 
         @event.listens_for(engine, "connect")
         def configure(connection, _):
-            connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA journal_mode=WAL")
 
     return engine
