@@ -1,5 +1,6 @@
 .venv/
 .env
+.env.*
 __pycache__/
 .pytest_cache/
 .ruff_cache/
@@ -12,3 +13,14 @@ logs/
 artifacts/
 .playwright-cli/
 output/playwright/
+
+# 本地工具与系统文件
+.DS_Store
+.claude/
+*.swp
+*.swo
+*~
+
+# 部署产物（deploy/ 含部署脚本但 install.sh 里有 MySQL 密码，不入 git）
+deploy/
+*.zip
