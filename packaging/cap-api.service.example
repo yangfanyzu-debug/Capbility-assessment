@@ -1,0 +1,16 @@
+[Unit]
+Description=Capacity Assessment API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=capacity
+WorkingDirectory=/opt/capacity-assessment
+EnvironmentFile=/etc/capacity-assessment.env
+Environment=PYTHONPATH=/opt/capacity-assessment/backend
+ExecStart=/opt/capacity-assessment/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8100
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

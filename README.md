@@ -60,7 +60,19 @@ PYTHONPATH=backend .venv/bin/python -m app.init_db
 
 `app.init_db` 会创建本应用的新表，并为旧版 `request_logs` 补充请求参数、响应摘要、响应大小、截断标识和错误分类字段；MySQL 已存在的响应摘要 `TEXT` 会幂等扩容为 `MEDIUMTEXT`，以容纳 64 KiB 摘要。迁移不删除或改写已有数据。首次部署前仍需备份数据库，并验证目标 MySQL 版本及网络可达性；本地 SQLite 验证不能替代 MySQL 联调。
 
-部署采用 Nginx 静态资源 + `/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。静态资源同源，不依赖外部字体或 CDN。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
+部署采用 Nginx 静态资源 + `/capacity-assessment/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。页面引用 Google Fonts；完全隔离的内网会回退到系统字体，不影响评估功能。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
+
+制作可交付的内网离线包（目标为 Linux x86_64 / Python 3.11）：
+
+```bash
+.venv/bin/python -m pip download --only-binary=:all: --platform manylinux2014_x86_64 \
+  --python-version 3.11 --implementation cp --abi cp311 \
+  -r backend/requirements.txt -d artifacts/wheelhouse-linux-x86_64-py311
+.venv/bin/python scripts/package_intranet.py --base /capacity-assessment/ \
+  --wheels artifacts/wheelhouse-linux-x86_64-py311
+```
+
+压缩包和 SHA256 校验文件输出到 `artifacts/`，包内 `deploy/README.md` 给出目标机安装步骤。`--base` 必须与实际网页路径一致。
 
 ## 关键语义
 
