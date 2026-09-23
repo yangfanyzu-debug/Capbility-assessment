@@ -131,6 +131,13 @@ input[type="checkbox"] {
   display: flex;
   min-height: 100vh;
 }
+.app-shell.embedded .rail {
+  display: none;
+}
+.app-shell.embedded main {
+  margin-left: 0;
+  width: 100%;
+}
 
 /* ----- left rail: 真正的工作区侧栏，不再是装饰 ----- */
 .rail {

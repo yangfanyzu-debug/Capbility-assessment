@@ -36,6 +36,7 @@ const mode = ref("mock");
 const realEnabled = ref(false);
 const environment = ref("local");
 const storage = ref("");
+const embedded = new URLSearchParams(window.location.search).has("embedded");
 const initialized = ref(false);
 const pickerOpen = ref(false);
 const configOpen = ref(false);
@@ -305,7 +306,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ embedded }">
     <aside class="rail">
       <span class="rail-brand">CD</span
       ><span class="rail-env">{{ environment }}</span>

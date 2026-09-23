@@ -1,0 +1,19 @@
+.assessment-host {
+  max-width: none;
+  margin: 0;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.assessment-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 56px);
+  min-height: 560px;
+  border: 0;
+  background: #f4f7f5;
+}
+
+.assessment-view .agent-float {
+  display: none;
+}

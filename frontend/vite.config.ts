@@ -8,6 +8,14 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [vue()],
     base: env.VITE_BASE || (command === "build" ? "/capacity-assessment/" : "/"),
+    build: {
+      rollupOptions: {
+        input: {
+          index: decodeURIComponent(new URL("./index.html", import.meta.url).pathname),
+          assessment: decodeURIComponent(new URL("./assessment.html", import.meta.url).pathname),
+        },
+      },
+    },
     server: { proxy: { "/api": "http://127.0.0.1:8100" } },
   };
 });
