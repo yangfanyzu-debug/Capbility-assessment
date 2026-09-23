@@ -14,28 +14,29 @@ class InvalidResponse(ValueError):
     pass
 
 
-# osenv 上游统一信封：{"code": "0000", "data": {...}}
-# code 0000 = 采集成功，0001 = 正在采集；data 内为业务正文。
+# 容量接口使用 code/data 信封；画像接口直接返回业务对象。
+# 容量 code 0000 = 采集成功，0001 = 正在采集。
 CODE_OK = "0000"
 CODE_COLLECTING = "0001"
 
 
-def unwrap(body, kind):
-    """校验 osenv 统一信封并返回 data 内容。"""
+def unwrap_capacity(body):
+    """校验容量接口信封并返回 data 内容。"""
     if not isinstance(body, dict):
-        raise InvalidResponse(f"{kind}响应必须是 JSON 对象")
+        raise InvalidResponse("容量响应必须是 JSON 对象")
     code = body.get("code")
     if code != CODE_OK:
-        raise InvalidResponse(f"{kind}响应 code 非 {CODE_OK}：{str(code)[:80]}")
+        raise InvalidResponse(f"容量响应 code 非 {CODE_OK}：{str(code)[:80]}")
     data = body.get("data")
     if not isinstance(data, dict):
-        raise InvalidResponse(f"{kind}响应 code={CODE_OK} 但 data 不是对象")
+        raise InvalidResponse(f"容量响应 code={CODE_OK} 但 data 不是对象")
     return data
 
 
 def parse_profile(body):
-    data = unwrap(body, "画像")
-    topology = data.get("组件拓扑")
+    if not isinstance(body, dict):
+        raise InvalidResponse("画像响应必须是 JSON 对象")
+    topology = body.get("组件拓扑")
     if not isinstance(topology, dict):
         raise InvalidResponse("缺失组件拓扑或拓扑类型错误")
     jobs = []
@@ -75,10 +76,10 @@ def parse_profile(body):
     return jobs
 
 
-def parse_capacity(body):
+def parse_capacity(body, module):
     """上游统一信封：{"code": "0000"|"0001", "msg": ..., "data": {...}}。
 
-    data 内仍为平铺字段：参照集群 / 同城集群 / 推荐规格 / 数据 / 本地集群信息。
+    成功正文位于 data[请求组件名] 的唯一元素中。
     """
     if not isinstance(body, dict):
         raise InvalidResponse("容量响应必须是 JSON 对象")
@@ -86,15 +87,19 @@ def parse_capacity(body):
     code = body.get("code")
     if code == CODE_COLLECTING:
         data = body.get("data")
-        if isinstance(data, dict) and any(k in data for k in ("推荐规格", "数据", "本地集群信息")):
+        if data not in (None, {}):
             raise InvalidResponse("采集状态与评估正文矛盾")
         return "collecting", str(body.get("msg") or "数据采集中"), None
 
-    data = unwrap(body, "容量")
+    data = unwrap_capacity(body)
+    entries = data.get(module)
+    if not isinstance(entries, list) or len(entries) != 1 or not isinstance(entries[0], dict):
+        raise InvalidResponse(f"容量响应 data.{module} 必须是仅含一条评估结果的数组")
+    result_data = entries[0]
 
-    spec = data.get("推荐规格")
+    spec = result_data.get("推荐规格")
     if not isinstance(spec, dict):
-        spec = {}
+        raise InvalidResponse("容量响应缺失推荐规格或规格类型错误")
     normalized = {}
     for key in ("CPU", "内存", "磁盘"):
         value = spec.get(key)
@@ -111,7 +116,7 @@ def parse_capacity(body):
         state,
         ("缺少推荐规格：" + "、".join(missing)) if missing else "",
         {
-            "raw": data,
+            "raw": result_data,
             "spec": normalized,
             "metric_version": "2026-09-20",
         },

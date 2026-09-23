@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from app import config, upstream
+from app.parsing import parse_capacity, parse_profile
 
 
 def call_with_transport(monkeypatch, handler, kind="capacity"):
@@ -80,3 +81,30 @@ def test_total_timeout(monkeypatch):
     with pytest.raises(upstream.UpstreamError, match="超时") as caught:
         call_with_transport(monkeypatch, handler)
     assert caught.value.retryable
+
+
+def test_mock_responses_follow_current_samples():
+    profile = upstream.mock_response(
+        {"kind": "profile", "options": {"scenario": "success"}, "system_name": "测试系统"}
+    )
+    assert profile["基础信息"]["系统名"] == "测试系统"
+    assert any(job["status"] == "queued" for job in parse_profile(profile))
+
+    nodes = [{"ip": "1", "hostname": "host-a", "idc": "A"}]
+    work = {
+        "kind": "capacity",
+        "options": {"scenario": "success"},
+        "module": "ES",
+        "nodes": nodes,
+        "collection_round": 0,
+    }
+    body = upstream.mock_response(work)
+    assert list(body["data"]) == ["ES"]
+    assert body["data"]["ES"][0]["本地集群信息"] == nodes
+    assert parse_capacity(body, "ES")[0] == "success"
+    assert (
+        parse_capacity(
+            upstream.mock_response({**work, "options": {"scenario": "incomplete"}}), "ES"
+        )[0]
+        == "incomplete"
+    )

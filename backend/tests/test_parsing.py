@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from app.parsing import InvalidResponse, curves, parse_capacity, parse_profile, summarize_nodes
@@ -6,20 +9,30 @@ from app.parsing import InvalidResponse, curves, parse_capacity, parse_profile, 
 def test_profile_isolation_and_skips():
     items = parse_profile(
         {
-            "code": "0000",
-            "data": {
-                "组件拓扑": {
-                    "ES": {"valid": [{"ip": "1"}], "broken": None},
-                    "微服务": {"svc": [{"replica": 4}]},
-                    "测试": {"test": []},
-                }
+            "组件拓扑": {
+                "ES": {"valid": [{"ip": "1"}], "broken": None},
+                "微服务": {"svc": [{"replica": 4}]},
+                "测试": {"test": []},
             },
         }
     )
     assert [x["status"] for x in items] == ["queued", "failed", "skipped", "skipped"]
     with pytest.raises(InvalidResponse):
         parse_profile({"code": "0001", "msg": "失败"})
-    assert parse_profile({"code": "0000", "data": {"组件拓扑": {}}}) == []
+    assert parse_profile({"组件拓扑": {}}) == []
+
+
+def test_current_response_samples_match_parser_contract():
+    root = Path(__file__).resolve().parents[2]
+    profile = json.loads((root / "osenv-metadata-profile-response.sample.json").read_text())
+    capacity = json.loads((root / "osenv-cap-daily-response.sample.json").read_text())
+    jobs = parse_profile(profile)
+    assert any(job["module"] == "CANAL" and job["status"] == "queued" for job in jobs)
+    assert any(job["module"] == "微服务" and job["status"] == "skipped" for job in jobs)
+    state, note, result = parse_capacity(capacity, "NGINX")
+    assert state == "success" and not note
+    assert result["spec"] == {"CPU": "2c", "内存": "4G", "磁盘": "20Gb"}
+    assert "CPU使用率" in result["raw"]["数据"]
 
 
 @pytest.mark.parametrize(
@@ -30,7 +43,7 @@ def test_profile_isolation_and_skips():
     ],
 )
 def test_collecting_formats(body):
-    assert parse_capacity(body)[0] == "collecting"
+    assert parse_capacity(body, "NGINX")[0] == "collecting"
 
 
 @pytest.mark.parametrize(
@@ -39,22 +52,27 @@ def test_collecting_formats(body):
         [],
         {},
         {"code": "0099"},
-        {"code": "0001", "data": {"推荐规格": {}}},
+        {"code": "0001", "data": {"NGINX": [{}]}},
         {"code": "0000"},
         {"code": "0000", "data": []},
+        {"code": "0000", "data": {"NGINX": []}},
+        {"code": "0000", "data": {"NGINX": [{}, {}]}},
+        {"code": "0000", "data": {"NGINX": [{}]}},
+        {"code": "0000", "data": {"ES": [{"推荐规格": {}}]}},
     ],
 )
 def test_bad_capacity_is_not_success(body):
     with pytest.raises(InvalidResponse):
-        parse_capacity(body)
+        parse_capacity(body, "NGINX")
 
 
 def test_incomplete_spec_not_collecting():
     state, note, result = parse_capacity(
         {
             "code": "0000",
-            "data": {"推荐规格": {"CPU": "2c", "内存": "4G"}, "数据": {}},
-        }
+            "data": {"NGINX": [{"推荐规格": {"CPU": "2c", "内存": "4G"}, "数据": {}}]},
+        },
+        "NGINX",
     )
     assert state == "incomplete" and "磁盘" in note
     assert result["spec"] == {"CPU": "2c", "内存": "4G"}

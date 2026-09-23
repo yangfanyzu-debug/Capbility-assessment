@@ -75,19 +75,15 @@ async def read_bounded(response):
 
 
 def mock_response(work):
-    """内置模拟响应，与上游同为 {code, data} 信封。
-
-    示例 JSON 文件保存的是完整信封（形如 {"code": "0000", "data": {...}}），
-    因此改写业务字段时要走 body["data"]。
-    """
+    """从示例生成与当前请求系统、组件和节点相匹配的模拟响应。"""
     scenario = work["options"]["scenario"]
     if work["kind"] == "profile":
         if scenario == "profile_error":
-            return {"code": "0000", "data": {}}
+            return {}
         profile = json.loads(
             (config.ROOT / "osenv-metadata-profile-response.sample.json").read_text()
         )
-        profile["data"]["基础信息"]["系统名"] = work["system_name"]
+        profile["基础信息"]["系统名"] = work["system_name"]
         return profile
     if scenario == "timeout":
         raise UpstreamError(
@@ -109,9 +105,11 @@ def mock_response(work):
                 error_type="HTTPError",
             )
     body = json.loads((config.ROOT / "osenv-cap-daily-response.sample.json").read_text())
-    body["data"]["本地集群信息"] = copy.deepcopy(work["nodes"])
+    result = copy.deepcopy(next(iter(body["data"].values()))[0])
+    result["本地集群信息"] = copy.deepcopy(work["nodes"])
     if scenario == "incomplete" or (scenario == "mixed" and work["module"] == "KAFKA"):
-        body["data"]["推荐规格"].pop("磁盘", None)
+        result["推荐规格"].pop("磁盘", None)
+    body["data"] = {work["module"]: [result]}
     return body
 
 

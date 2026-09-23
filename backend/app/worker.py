@@ -155,7 +155,7 @@ def finish(work, body=None, status=None, error=None, timestamp=None):
                         session.add(Job(run_id=run.id, kind="capacity", **child))
                     job.status, job.note = "success", f"发现 {len(children)} 个集群条目"
                 else:
-                    state, message, result = parse_capacity(body)
+                    state, message, result = parse_capacity(body, work["module"])
                     job.note = message[:1000]
                     if state == "collecting":
                         if job.collection_round >= run.options["collection_retries"]:

@@ -1,6 +1,8 @@
 {
   "code": "0000",
   "data": {
+    "NGINX": [
+      {
     "参照集群": "bpc-kjy-haproxy01",
     "同城集群": [
       "bpc-nw-haproxy-1",
@@ -598,6 +600,8 @@
         "role": "master",
         "vip": "21.106.96.207"
       }
+    ]
+  }
     ]
   }
 }

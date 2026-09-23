@@ -47,6 +47,9 @@ def main():
 
     files = {
         "systems.json": ROOT / "systems.json",
+        "osenv-metadata-profile-response.sample.json": ROOT
+        / "osenv-metadata-profile-response.sample.json",
+        "osenv-cap-daily-response.sample.json": ROOT / "osenv-cap-daily-response.sample.json",
         "backend/requirements.txt": ROOT / "backend/requirements.txt",
     }
     for path in (ROOT / "backend/app").glob("*.py"):
