@@ -199,10 +199,27 @@
   background: #fff4df;
   color: #9b6721;
 }
+.wb-risk.待仿真 {
+  background: #edf2f6;
+  color: #586b7b;
+}
 .wb-risk.高风险 {
   background: #fde9e6;
   color: #b0433b;
 }
 .wb-report .wb-server-table {
   margin-top: 4px;
+}
+.wb-report-charts {
+  margin-top: 18px;
+}
+.wb-report-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .wb-report-chart-grid {
+    grid-template-columns: 1fr;
+  }
 }
