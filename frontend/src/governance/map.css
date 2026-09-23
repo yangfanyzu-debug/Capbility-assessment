@@ -1,8 +1,6 @@
-/* The map layout follows the source HTML's map-summary and governance-map rules. */
-.wb-shell-map {
+/* Only the system overview content follows the source HTML's map rules. */
+.wb-content.wb-content-map {
   background: linear-gradient(180deg, #f6f7fa 0, #eef1f5 100%);
-}
-.wb-shell-map .wb-content {
   padding: 36px clamp(24px, 3vw, 48px) 180px;
 }
 .wb-map-page {
@@ -215,7 +213,19 @@
   }
 }
 @media (max-width: 820px) {
-  .wb-shell-map .wb-content {
+  .wb-content.wb-content-map {
     padding: 20px 14px;
+  }
+}
+@media (max-width: 850px) {
+  .wb-content-map .wb-map-lane {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+  .wb-content-map .wb-map-axis {
+    flex-direction: column;
+    align-items: center;
+    border-right: 1px solid #d8dfe9;
+    border-bottom: 0;
+    padding: 18px 8px;
   }
 }

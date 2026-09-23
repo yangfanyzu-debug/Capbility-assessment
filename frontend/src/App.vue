@@ -59,7 +59,6 @@ const selectedSystemId = ref("payment");
 const focusCluster = ref("");
 const navQuery = ref("");
 const drawerOpen = ref(false);
-const moreOpen = ref(false);
 const agentDraft = ref("");
 const agentMessages = ref<string[]>([]);
 const filteredNav = computed(() =>
@@ -78,7 +77,6 @@ function setPage(next: Page) {
   if (next === "assessment") assessmentVisited.value = true;
   window.location.hash = next;
   drawerOpen.value = false;
-  moreOpen.value = false;
 }
 
 function openSystem(id: string) {
@@ -114,36 +112,23 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
 </script>
 
 <template>
-  <div class="wb-shell" :class="{ 'wb-shell-map': page === 'map' }">
+  <div class="wb-shell">
     <a class="wb-skip" href="#workbench-content" @click.prevent="skipToContent"
       >跳至主要内容</a
     >
     <aside class="wb-sidebar">
       <button class="wb-brand" @click="setPage('map')">
-        <span v-if="page === 'map'" class="wb-brand-orbit" aria-hidden="true"
-          ><i></i
-        ></span>
-        <span v-else class="wb-brand-symbol">◉</span>
-        <span
-          ><strong>CAPACITY</strong
-          ><small>{{
-            page === "map" ? "AGENT / 02" : "WORKBENCH"
-          }}</small></span
-        >
+        <span class="wb-brand-symbol">◉</span
+        ><span><strong>CAPACITY</strong><small>WORKBENCH</small></span>
       </button>
       <label class="wb-nav-search"
-        ><svg v-if="page === 'map'" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="11" cy="11" r="6.5" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <span v-else>⌕</span
+        ><span>⌕</span
         ><input
           v-model="navQuery"
           type="search"
           aria-label="搜索治理菜单"
-          :placeholder="page === 'map' ? '搜索页面 / 会话' : '搜索治理菜单'"
-        /><kbd v-if="page === 'map'">⌘P</kbd></label
-      >
+          placeholder="搜索治理菜单"
+      /></label>
       <nav aria-label="治理导航">
         <section
           v-for="group in filteredNav"
@@ -164,47 +149,12 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
             :aria-current="page === item.id ? 'page' : undefined"
             @click="setPage(item.id)"
           >
-            <svg
-              v-if="page === 'map'"
-              class="wb-nav-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <template v-if="item.id === 'map'">
-                <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-              </template>
-              <template v-else-if="item.id === 'overview'">
-                <path d="M8 5h12M8 12h12M8 19h12M3 5h1M3 12h1M3 19h1" />
-              </template>
-              <template v-else-if="item.id === 'profile'">
-                <path d="M12 4v5M12 15v5M5 12h5M14 12h5" />
-                <circle cx="12" cy="12" r="3" />
-                <circle cx="12" cy="4" r="2" />
-                <circle cx="12" cy="20" r="2" />
-                <circle cx="4" cy="12" r="2" />
-                <circle cx="20" cy="12" r="2" />
-              </template>
-              <template v-else-if="item.id === 'knowledge'">
-                <path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z" />
-                <path d="M20 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
-              </template>
-              <template v-else-if="item.id === 'simulate'">
-                <path d="M4 18V9m5 9V5m5 13v-7m5 7V3" />
-              </template>
-              <template v-else>
-                <path d="M4 5h16v5H4zM4 14h16v5H4zM8 7.5h.01M8 16.5h.01" />
-              </template>
-            </svg>
-            <span v-else class="wb-nav-glyph">{{ item.glyph }}</span
+            <span class="wb-nav-glyph">{{ item.glyph }}</span
             >{{ item.label }}
           </button>
         </section>
       </nav>
-      <div v-if="page === 'map'" class="wb-map-side-status">
-        <span class="wb-map-live-dot" aria-hidden="true"></span>
-        <div><b>演示工作台</b><small>容量评估连接项目后端</small></div>
-      </div>
-      <div v-else class="wb-sidebar-note">
+      <div class="wb-sidebar-note">
         <strong>演示工作台</strong
         ><small>容量评估连接项目后端；其余菜单展示示例数据。</small>
       </div>
@@ -213,49 +163,10 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
     <div class="wb-stage">
       <header class="wb-header">
         <div>
-          <small>{{
-            page === "map" ? "Capacity Workbench" : "CAPACITY WORKBENCH"
-          }}</small
+          <small>CAPACITY WORKBENCH</small
           ><strong>{{ pageNames[page] }}</strong>
         </div>
-        <div v-if="page === 'map'" class="wb-map-top-actions">
-          <button
-            class="wb-map-icon-button"
-            aria-label="打开演示工作记录"
-            @click="drawerOpen = true"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2H4.5L6 16Z" />
-              <path d="M10 20a2 2 0 0 0 4 0" />
-            </svg>
-            <span class="wb-map-icon-dot" aria-hidden="true"></span>
-          </button>
-          <button
-            class="wb-map-icon-button"
-            aria-label="更多菜单"
-            :aria-expanded="moreOpen"
-            @click="moreOpen = !moreOpen"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="5" cy="12" r="1.6" />
-              <circle cx="12" cy="12" r="1.6" />
-              <circle cx="19" cy="12" r="1.6" />
-            </svg>
-          </button>
-          <button
-            class="wb-map-avatar"
-            aria-label="示例用户菜单"
-            :aria-expanded="moreOpen"
-            @click="moreOpen = !moreOpen"
-          >
-            杨
-          </button>
-          <div v-if="moreOpen" class="wb-map-more-menu">
-            <button @click="setPage('simulate')">资源申请</button>
-            <button @click="setPage('assessment')">容量评估</button>
-          </div>
-        </div>
-        <span v-else class="wb-header-source">{{
+        <span class="wb-header-source">{{
           page === "assessment" ? "容量评估 · 当前数据" : "治理演示数据"
         }}</span>
       </header>
@@ -263,7 +174,10 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
         id="workbench-content"
         ref="contentRef"
         class="wb-content"
-        :class="{ 'wb-content-assessment': page === 'assessment' }"
+        :class="{
+          'wb-content-assessment': page === 'assessment',
+          'wb-content-map': page === 'map',
+        }"
         :role="page === 'assessment' ? undefined : 'main'"
         tabindex="-1"
       >
@@ -294,22 +208,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
     </div>
 
     <button
-      v-if="page === 'map'"
-      class="wb-map-agent-float"
-      aria-label="打开演示工作记录"
-      @click="drawerOpen = true"
-    >
-      <span class="wb-map-agent-bubble"
-        ><b>Capacity Agent</b><small>点击查看演示工作记录</small></span
-      >
-      <span class="wb-map-agent-bot" aria-hidden="true"
-        ><span class="wb-map-agent-antenna"></span
-        ><span class="wb-map-agent-face"><i></i><i></i><em></em></span
-        ><span class="wb-map-agent-body"><i>3</i></span></span
-      >
-    </button>
-    <button
-      v-else-if="page !== 'assessment'"
+      v-if="page !== 'assessment'"
       class="wb-agent-button"
       aria-label="打开演示工作记录"
       @click="drawerOpen = true"
