@@ -1,445 +1,262 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { api } from "./api";
-import { useResultView } from "./useResultView";
-import type {
-  Activity,
-  Batch,
-  Options,
-  System,
-  SystemTask,
-  SystemTaskDetail,
-} from "./types";
-import BatchSummary from "./components/BatchSummary.vue";
-import ConfigDialog from "./components/ConfigDialog.vue";
-import DetailDrawer from "./components/DetailDrawer.vue";
-import HistoryDialog from "./components/HistoryDialog.vue";
-import SystemPicker from "./components/SystemPicker.vue";
-import SystemWorkspace from "./components/SystemWorkspace.vue";
-import TaskCenter from "./components/TaskCenter.vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import AssessmentView from "./components/AssessmentView.vue";
+import GovernanceMap from "./governance/GovernanceMap.vue";
+import GovernanceRules from "./governance/GovernanceRules.vue";
+import MyGovernance from "./governance/MyGovernance.vue";
+import ResourceApplication from "./governance/ResourceApplication.vue";
+import SystemProfile from "./governance/SystemProfile.vue";
 
-const systems = ref<System[]>([]);
-const selected = ref<string[]>([]);
-const options = ref<Options>({
-  profile_concurrency: 2,
-  capacity_concurrency: 2,
-  profile_timeout: 120,
-  capacity_timeout: 120,
-  collection_interval: 600,
-  collection_retries: 5,
-  transport_retries: 2,
-  transport_delay: 30,
-  stale_days: 7,
-  scenario: "success",
-});
-const mode = ref("mock");
-const realEnabled = ref(false);
-const environment = ref("local");
-const storage = ref("");
-const embedded = new URLSearchParams(window.location.search).has("embedded");
-const initialized = ref(false);
-const pickerOpen = ref(false);
-const configOpen = ref(false);
-const historyOpen = ref(false);
-const submitting = ref(false);
-const activity = ref<Record<string, Activity>>({});
-const activityReady = ref(false);
-const tasks = ref<SystemTask[]>([]);
-const taskTotal = ref(0);
-const taskPage = ref(1);
-const taskQuery = ref("");
-const taskStatus = ref("");
-const tasksLoading = ref(false);
-const currentRunId = ref("");
-const currentTask = ref<SystemTaskDetail | null>(null);
-const currentBatchId = ref("");
-const batch = ref<Batch | null>(null);
-const resultView = useResultView();
-const {
-  page: resultPage,
-  q: resultQuery,
-  status: resultStatus,
-  moduleFilter,
-  idc,
-  systemFilter,
-} = resultView;
-const jobId = ref("");
-const error = ref("");
-const notice = ref("");
-let taskRevision = 0;
-let detailRevision = 0;
-let batchRevision = 0;
-let activityRevision = 0;
-let timer = 0;
-let searchTimer = 0;
+type Page =
+  "map" | "overview" | "profile" | "knowledge" | "simulate" | "assessment";
+const pages: Page[] = [
+  "map",
+  "overview",
+  "profile",
+  "knowledge",
+  "simulate",
+  "assessment",
+];
+const pageNames: Record<Page, string> = {
+  map: "系统总览",
+  overview: "存量治理 / 我的治理",
+  profile: "存量治理 / 系统画像",
+  knowledge: "存量治理 / 治理规则",
+  simulate: "增量管控 / 资源申请",
+  assessment: "增量管控 / 容量评估",
+};
+const navGroups: {
+  label: string;
+  items: { id: Page; label: string; glyph: string }[];
+}[] = [
+  { label: "", items: [{ id: "map", label: "系统总览", glyph: "▦" }] },
+  {
+    label: "存量治理",
+    items: [
+      { id: "overview", label: "我的治理", glyph: "☷" },
+      { id: "profile", label: "系统画像", glyph: "◇" },
+      { id: "knowledge", label: "治理规则", glyph: "▥" },
+    ],
+  },
+  {
+    label: "增量管控",
+    items: [
+      { id: "simulate", label: "资源申请", glyph: "♧" },
+      { id: "assessment", label: "容量评估", glyph: "▤" },
+    ],
+  },
+];
 
-const currentJobIds = computed(
-  () =>
-    batch.value?.job_ids ||
-    currentTask.value?.components.flatMap((component) =>
-      component.clusters.map((cluster) => cluster.job_id),
-    ) ||
-    [],
+function pageFromHash(): Page {
+  const candidate = window.location.hash.slice(1);
+  return pages.includes(candidate as Page) ? (candidate as Page) : "map";
+}
+
+const page = ref<Page>(pageFromHash());
+const contentRef = ref<HTMLElement | null>(null);
+const assessmentVisited = ref(page.value === "assessment");
+const selectedSystemId = ref("payment");
+const focusCluster = ref("");
+const navQuery = ref("");
+const drawerOpen = ref(false);
+const agentDraft = ref("");
+const agentMessages = ref<string[]>([]);
+const filteredNav = computed(() =>
+  navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        item.label.includes(navQuery.value.trim()),
+      ),
+    }))
+    .filter((group) => group.items.length),
 );
 
-const resultFilters = () =>
-  new URLSearchParams({
-    q: resultQuery.value,
-    status: resultStatus.value,
-    module: moduleFilter.value,
-    idc: idc.value,
-    system_id: systemFilter.value,
-  });
-
-async function refreshActivity() {
-  const token = ++activityRevision;
-  try {
-    const data = await api<Record<string, Activity>>(
-      `/system-activity?mode=${mode.value}`,
-    );
-    if (token === activityRevision) {
-      activity.value = data;
-      activityReady.value = true;
-    }
-  } catch {
-    if (token === activityRevision) activityReady.value = false;
-  }
+function setPage(next: Page) {
+  page.value = next;
+  if (next === "assessment") assessmentVisited.value = true;
+  window.location.hash = next;
+  drawerOpen.value = false;
 }
 
-async function loadTasks() {
-  const token = ++taskRevision;
-  tasksLoading.value = true;
-  try {
-    const query = new URLSearchParams({
-      page: String(taskPage.value),
-      size: "20",
-      q: taskQuery.value,
-      status: taskStatus.value,
-    });
-    const data = await api<{ items: SystemTask[]; total: number }>(
-      `/runs?${query}`,
-    );
-    if (token !== taskRevision) return;
-    tasks.value = data.items;
-    taskTotal.value = data.total;
-    error.value = "";
-  } catch (reason) {
-    if (token === taskRevision) error.value = String(reason);
-  } finally {
-    if (token === taskRevision) tasksLoading.value = false;
-  }
+function openSystem(id: string) {
+  selectedSystemId.value = id;
+  focusCluster.value = "";
+  setPage("profile");
 }
 
-async function loadTask() {
-  if (!currentRunId.value) return;
-  const token = ++detailRevision;
-  try {
-    const data = await api<SystemTaskDetail>(`/runs/${currentRunId.value}`);
-    if (token === detailRevision) {
-      currentTask.value = data;
-      error.value = "";
-    }
-  } catch (reason) {
-    if (token === detailRevision) error.value = String(reason);
-  }
+function openProfile(id: string, cluster: string) {
+  selectedSystemId.value = id;
+  focusCluster.value = cluster;
+  setPage("profile");
 }
 
-async function loadBatch() {
-  if (!currentBatchId.value) return;
-  const token = ++batchRevision;
-  try {
-    const data = await api<Batch>(
-      `/batches/${currentBatchId.value}?${resultFilters()}&page=${resultPage.value}`,
-    );
-    if (token !== batchRevision) return;
-    batch.value = data;
-    const totalPages = Math.max(1, Math.ceil(data.total / 15));
-    if (resultPage.value > totalPages) resultPage.value = totalPages;
-    error.value = "";
-  } catch (reason) {
-    if (token === batchRevision) error.value = String(reason);
-  }
+function syncHash() {
+  page.value = pageFromHash();
+  if (page.value === "assessment") assessmentVisited.value = true;
 }
 
-async function selectBatch(id: string) {
-  resultView.save(currentBatchId.value);
-  currentRunId.value = "";
-  currentTask.value = null;
-  jobId.value = "";
-  batch.value = null;
-  currentBatchId.value = id;
-  localStorage.setItem("capacity.batch", id);
-  await resultView.restore(id);
-  historyOpen.value = false;
-  await loadBatch();
+function submitAgentDraft() {
+  const text = agentDraft.value.trim();
+  if (!text) return;
+  agentMessages.value.push(text);
+  agentDraft.value = "";
 }
 
-async function openTask(id: string) {
-  currentBatchId.value = "";
-  batch.value = null;
-  currentRunId.value = id;
-  currentTask.value = null;
-  jobId.value = "";
-  await loadTask();
+function skipToContent() {
+  contentRef.value?.focus();
 }
 
-function backToTasks() {
-  currentBatchId.value = "";
-  batch.value = null;
-  currentRunId.value = "";
-  currentTask.value = null;
-  jobId.value = "";
-  void loadTasks();
-}
-
-async function start() {
-  if (!selected.value.length || submitting.value) return;
-  submitting.value = true;
-  error.value = "";
-  try {
-    const count = selected.value.length;
-    const result = await api<{
-      id: string;
-      reused: string[];
-      run_ids: string[];
-    }>("/batches", {
-      method: "POST",
-      body: JSON.stringify({
-        system_ids: selected.value,
-        mode: mode.value,
-        options: options.value,
-      }),
-    });
-    notice.value = result.reused.length
-      ? `已生成 ${count} 项系统任务，其中 ${result.reused.length} 项关联正在运行的评估。`
-      : `已创建 ${count} 项系统评估任务。`;
-    selected.value = [];
-    pickerOpen.value = false;
-    localStorage.setItem("capacity.batch", result.id);
-    backToTasks();
-    await refreshActivity();
-  } catch (reason) {
-    error.value = String(reason);
-  } finally {
-    submitting.value = false;
-  }
-}
-
-async function retry(runId: string) {
-  if (submitting.value) return;
-  submitting.value = true;
-  try {
-    const result = await api<{ run_ids: string[] }>(`/runs/${runId}/retry`, {
-      method: "POST",
-    });
-    notice.value = "补充评估已创建，成功集群结果将继续沿用。";
-    await openTask(result.run_ids[0]!);
-    void refreshActivity();
-  } catch (reason) {
-    error.value = String(reason);
-  } finally {
-    submitting.value = false;
-  }
-}
-
-watch(mode, () => {
-  activityReady.value = false;
-  void refreshActivity();
-});
-watch(taskStatus, () => {
-  if (taskPage.value !== 1) taskPage.value = 1;
-  else void loadTasks();
-});
-watch(taskPage, loadTasks);
-watch(taskQuery, () => {
-  window.clearTimeout(searchTimer);
-  searchTimer = window.setTimeout(() => {
-    if (taskPage.value !== 1) taskPage.value = 1;
-    else void loadTasks();
-  }, 250);
-});
-watch([resultQuery, resultStatus, moduleFilter, idc, systemFilter], () => {
-  if (resultView.isRestoring() || !currentBatchId.value) return;
-  resultView.save(currentBatchId.value);
-  if (resultPage.value !== 1) resultPage.value = 1;
-  else void loadBatch();
-});
-watch(resultPage, () => {
-  if (resultView.isRestoring() || !currentBatchId.value) return;
-  resultView.save(currentBatchId.value);
-  void loadBatch();
-});
-
-onMounted(async () => {
-  try {
-    const [catalog, settings] = await Promise.all([
-      api<System[]>("/systems"),
-      api<{
-        defaults: Options;
-        real_enabled: boolean;
-        environment: string;
-        storage: string;
-      }>("/config"),
-    ]);
-    systems.value = catalog;
-    options.value = settings.defaults;
-    realEnabled.value = settings.real_enabled;
-    environment.value = settings.environment;
-    storage.value = settings.storage;
-    initialized.value = true;
-    await Promise.all([loadTasks(), refreshActivity()]);
-  } catch (reason) {
-    error.value = String(reason);
-  }
-  let tick = 0;
-  timer = window.setInterval(() => {
-    if (++tick % 4 === 0) void refreshActivity();
-    if (!currentRunId.value && !currentBatchId.value) void loadTasks();
-    if (batch.value?.active) void loadBatch();
-    if (currentTask.value?.active) void loadTask();
-  }, 3000);
-});
-onBeforeUnmount(() => {
-  window.clearInterval(timer);
-  window.clearTimeout(searchTimer);
-});
+onMounted(() => window.addEventListener("hashchange", syncHash));
+onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
 </script>
 
 <template>
-  <div class="app-shell" :class="{ embedded }">
-    <aside class="rail">
-      <span class="rail-brand">CD</span
-      ><span class="rail-env">{{ environment }}</span>
-    </aside>
-    <main>
-      <header class="topbar">
-        <button class="brand-path" @click="backToTasks">
-          <b>Capacity Desk</b><span>/ 系统容量评估</span>
-        </button>
-        <div class="button-row">
-          <button v-if="currentRunId || currentBatchId" @click="backToTasks">
-            任务中心</button
-          ><button @click="historyOpen = true">汇总结果</button
-          ><button @click="configOpen = true">评估配置</button
-          ><button class="primary" @click="pickerOpen = true">
-            ＋ 发起新评估
+  <div class="wb-shell">
+    <a class="wb-skip" href="#workbench-content" @click.prevent="skipToContent">跳至主要内容</a>
+    <aside class="wb-sidebar">
+      <button class="wb-brand" @click="setPage('map')">
+        <span class="wb-brand-symbol">◉</span
+        ><span><strong>CAPACITY</strong><small>WORKBENCH</small></span>
+      </button>
+      <label class="wb-nav-search"
+        ><span>⌕</span
+        ><input
+          v-model="navQuery"
+          type="search"
+          aria-label="搜索治理菜单"
+          placeholder="搜索治理菜单"
+      /></label>
+      <nav aria-label="治理导航">
+        <section
+          v-for="group in filteredNav"
+          :key="group.label || 'top'"
+          class="wb-nav-group"
+        >
+          <div v-if="group.label" class="wb-nav-heading">
+            {{ group.label }}
+            <small>{{
+              group.label === "存量治理" ? "STOCK" : "INCREMENT"
+            }}</small>
+          </div>
+          <button
+            v-for="item in group.items"
+            :key="item.id"
+            class="wb-nav-item"
+            :class="{ active: page === item.id }"
+            :aria-current="page === item.id ? 'page' : undefined"
+            @click="setPage(item.id)"
+          >
+            <span class="wb-nav-glyph">{{ item.glyph }}</span
+            >{{ item.label }}
           </button>
+        </section>
+      </nav>
+      <div class="wb-sidebar-note">
+        <strong>演示工作台</strong
+        ><small>容量评估连接项目后端；其余菜单展示示例数据。</small>
+      </div>
+    </aside>
+
+    <div class="wb-stage">
+      <header class="wb-header">
+        <div>
+          <small>CAPACITY WORKBENCH</small
+          ><strong>{{ pageNames[page] }}</strong>
         </div>
+        <span class="wb-header-source">{{
+          page === "assessment" ? "容量评估 · 当前数据" : "治理演示数据"
+        }}</span>
       </header>
-      <div v-if="error" class="error" role="alert">
-        {{ error
-        }}<button
-          @click="
-            currentRunId
-              ? loadTask()
-              : currentBatchId
-                ? loadBatch()
-                : loadTasks()
+      <div
+        id="workbench-content"
+        ref="contentRef"
+        class="wb-content"
+        :class="{ 'wb-content-assessment': page === 'assessment' }"
+        :role="page === 'assessment' ? undefined : 'main'"
+        tabindex="-1"
+      >
+        <GovernanceMap v-show="page === 'map'" @open-system="openSystem" />
+        <MyGovernance
+          v-show="page === 'overview'"
+          :system-id="selectedSystemId"
+          @select-system="selectedSystemId = $event"
+          @open-profile="openProfile"
+        />
+        <SystemProfile
+          v-show="page === 'profile'"
+          :system-id="selectedSystemId"
+          :focus-cluster="focusCluster"
+          @select-system="
+            selectedSystemId = $event;
+            focusCluster = '';
           "
-        >
-          重试
-        </button>
+        />
+        <GovernanceRules v-show="page === 'knowledge'" />
+        <ResourceApplication v-show="page === 'simulate'" />
+        <AssessmentView
+          v-if="assessmentVisited"
+          v-show="page === 'assessment'"
+          :active="page === 'assessment'"
+        />
       </div>
-      <div v-if="notice" class="notice" role="status">
-        {{ notice
-        }}<button
-          class="text-button"
-          aria-label="关闭提示"
-          @click="notice = ''"
-        >
-          ×
-        </button>
-      </div>
-      <BatchSummary
-        v-if="batch"
-        :batch="batch"
-        v-model:page="resultPage"
-        v-model:q="resultQuery"
-        v-model:status="resultStatus"
-        v-model:module-filter="moduleFilter"
-        v-model:idc="idc"
-        v-model:system-filter="systemFilter"
-        @back="backToTasks"
-        @refresh="loadBatch"
-        @detail="jobId = $event"
-        @system="openTask"
-      />
-      <section
-        v-else-if="currentBatchId"
-        class="loading-workspace"
-        aria-live="polite"
+    </div>
+
+    <button
+      v-if="page !== 'assessment'"
+      class="wb-agent-button"
+      aria-label="打开演示工作记录"
+      @click="drawerOpen = true"
+    >
+      演示记录 <span>▤</span>
+    </button>
+    <div
+      v-if="drawerOpen"
+      class="wb-modal-backdrop wb-agent-backdrop"
+      @click.self="drawerOpen = false"
+    >
+      <aside
+        class="wb-agent-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="演示工作记录"
       >
-        <span></span><b>正在读取批次汇总…</b>
-      </section>
-      <SystemWorkspace
-        v-else-if="currentTask"
-        :task="currentTask"
-        @back="backToTasks"
-        @cluster="jobId = $event"
-        @retry="retry"
-      />
-      <section
-        v-else-if="currentRunId"
-        class="loading-workspace"
-        aria-live="polite"
-      >
-        <span></span><b>正在读取系统任务…</b>
-      </section>
-      <TaskCenter
-        v-else
-        :tasks="tasks"
-        :total="taskTotal"
-        :loading="tasksLoading"
-        v-model:q="taskQuery"
-        v-model:status="taskStatus"
-        v-model:page="taskPage"
-        @open="openTask"
-        @refresh="loadTasks"
-      />
-      <footer class="page-footer">
-        <span>系统 → 组件 → 集群</span
-        ><small>{{
-          storage === "sqlite-demo"
-            ? "本地模拟存储 · SQLite"
-            : "持久化存储 · MySQL"
-        }}</small>
-      </footer>
-    </main>
-    <SystemPicker
-      v-if="pickerOpen"
-      v-model:selected="selected"
-      v-model:mode="mode"
-      :systems="systems"
-      :activity="activity"
-      :activity-ready="activityReady"
-      :options="options"
-      :real-enabled="realEnabled"
-      :submitting="submitting"
-      :initialized="initialized"
-      @start="start"
-      @close="pickerOpen = false"
-    />
-    <ConfigDialog
-      v-if="configOpen"
-      v-model="options"
-      :mode="mode"
-      @close="configOpen = false"
-    />
-    <DetailDrawer
-      v-if="jobId"
-      :job-id="jobId"
-      :job-ids="currentJobIds"
-      @open="jobId = $event"
-      @run="
-        jobId = '';
-        openTask($event);
-      "
-      @close="jobId = ''"
-    />
-    <HistoryDialog
-      v-if="historyOpen"
-      @close="historyOpen = false"
-      @select="selectBatch"
-    />
+        <header>
+          <div>
+            <span class="wb-kicker">DEMO WORK LOG</span>
+            <h2>容量治理工作记录</h2>
+            <p>仅用于体验界面，不会调用 Agent 或写入工单。</p>
+          </div>
+          <button aria-label="关闭演示工作记录" @click="drawerOpen = false">
+            ×
+          </button>
+        </header>
+        <div class="wb-agent-records">
+          <article>
+            <small>08:00 · 示例</small><strong>取数与完整性检查</strong>
+            <p>展示系统画像、组件和集群信号的关联方式。</p>
+          </article>
+          <article>
+            <small>08:18 · 示例</small><strong>GreatDB 节点负载倾斜</strong>
+            <p>演示先检查归档策略，再决定是否扩容的治理判断。</p>
+          </article>
+          <article v-for="(message, index) in agentMessages" :key="index">
+            <small>本地输入 · {{ index + 1 }}</small
+            ><strong>你的记录</strong>
+            <p>{{ message }}</p>
+          </article>
+        </div>
+        <form @submit.prevent="submitAgentDraft">
+          <label for="agent-draft">添加本地演示记录</label
+          ><textarea
+            id="agent-draft"
+            v-model="agentDraft"
+            rows="3"
+            placeholder="输入你的分析备注…"
+          ></textarea
+          ><button class="wb-primary">添加记录</button>
+        </form>
+      </aside>
+    </div>
   </div>
 </template>

@@ -1,0 +1,329 @@
+.wb-shell {
+  --wb-ink: #202f43;
+  --wb-muted: #6f7e91;
+  --wb-line: #dce4ec;
+  --wb-blue: #0b718e;
+  --wb-light: #f5f8fb;
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--wb-light);
+  color: var(--wb-ink);
+}
+.wb-shell button,
+.wb-shell select,
+.wb-shell input,
+.wb-shell textarea {
+  font: inherit;
+}
+.wb-shell button:focus-visible,
+.wb-shell select:focus-visible,
+.wb-shell input:focus-visible,
+.wb-shell textarea:focus-visible {
+  outline: 2px solid var(--wb-blue);
+  outline-offset: 2px;
+}
+.wb-skip {
+  position: fixed;
+  top: -60px;
+  left: 12px;
+  z-index: 110;
+  background: white;
+  padding: 10px;
+}
+.wb-skip:focus {
+  top: 12px;
+}
+.wb-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 23px 18px 18px;
+  background: #fbfcfe;
+  border-right: 1px solid var(--wb-line);
+  overflow: auto;
+  z-index: 3;
+}
+.wb-brand {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0 5px 18px;
+  text-align: left;
+  color: var(--wb-ink);
+}
+.wb-brand:hover {
+  background: none;
+}
+.wb-brand-symbol {
+  font-size: 30px;
+  color: #7196b8;
+}
+.wb-brand strong,
+.wb-brand small {
+  display: block;
+  letter-spacing: 0.12em;
+}
+.wb-brand strong {
+  font-size: 13px;
+}
+.wb-brand small {
+  font-size: 9px;
+  color: var(--wb-muted);
+  margin-top: 2px;
+}
+.wb-nav-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--wb-line);
+  background: #fff;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 18px;
+  color: var(--wb-muted);
+}
+.wb-nav-search span {
+  font-size: 22px;
+  line-height: 15px;
+}
+.wb-nav-search input {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  font-size: 12px;
+}
+.wb-nav-group {
+  padding: 12px 0;
+  border-top: 1px solid var(--wb-line);
+}
+.wb-nav-group:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.wb-nav-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 9px 9px;
+  color: #35465a;
+  font-weight: 700;
+  font-size: 11px;
+}
+.wb-nav-heading small {
+  font:
+    9px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  color: #8793a3;
+}
+.wb-nav-item {
+  display: flex !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  width: 100%;
+  margin: 2px 0;
+  padding: 10px 12px !important;
+  text-align: left;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  border-radius: 8px !important;
+  color: #4d5d6f !important;
+  font-size: 13px !important;
+}
+.wb-nav-item:hover {
+  background: #eef4f8 !important;
+}
+.wb-nav-item.active {
+  background: #eaf2fb !important;
+  border-color: #d4e1f0 !important;
+  box-shadow: inset 3px 0 #315d91;
+  color: #1d344d !important;
+  font-weight: 700;
+}
+.wb-nav-glyph {
+  width: 16px;
+  text-align: center;
+  color: #6b879e;
+  font-size: 15px;
+}
+.wb-sidebar-note {
+  margin-top: auto;
+  border: 1px solid var(--wb-line);
+  background: white;
+  padding: 11px 12px;
+  border-radius: 10px;
+}
+.wb-sidebar-note strong,
+.wb-sidebar-note small {
+  display: block;
+}
+.wb-sidebar-note strong {
+  font-size: 11px;
+}
+.wb-sidebar-note small {
+  margin-top: 5px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--wb-muted);
+}
+.wb-stage {
+  min-width: 0;
+}
+.wb-header {
+  height: 56px;
+  padding: 7px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-bottom: 1px solid var(--wb-line);
+}
+.wb-header div {
+  display: grid;
+  gap: 2px;
+}
+.wb-header small {
+  font:
+    9px ui-monospace,
+    monospace;
+  letter-spacing: 0.15em;
+  color: #678093;
+}
+.wb-header strong {
+  font-size: 13px;
+}
+.wb-header-source {
+  font-size: 11px;
+  color: var(--wb-muted);
+  border: 1px solid var(--wb-line);
+  border-radius: 20px;
+  padding: 4px 9px;
+}
+.wb-content {
+  min-height: calc(100vh - 56px);
+  padding: 24px clamp(20px, 3vw, 44px) 64px;
+}
+.wb-content-assessment {
+  padding: 0;
+}
+.wb-content-assessment > .app-shell {
+  min-height: calc(100vh - 56px);
+}
+.wb-content-assessment > .app-shell main {
+  max-width: none;
+}
+.wb-page {
+  max-width: 1580px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+.wb-page h1 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.wb-page h2 {
+  font-size: 18px;
+}
+.wb-page h3 {
+  font-size: 14px;
+}
+.wb-page p {
+  color: var(--wb-muted);
+}
+.wb-kicker {
+  color: var(--wb-blue);
+  font:
+    10px ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+.wb-card {
+  min-width: 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 26px rgba(29, 54, 80, 0.035);
+}
+.wb-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 2px 8px;
+}
+.wb-page-head h1 {
+  margin: 7px 0;
+}
+.wb-page-head p {
+  font-size: 12px;
+}
+.wb-stat-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wb-stat-line span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--wb-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.wb-stat-line b {
+  font-size: 18px;
+  color: var(--wb-ink);
+}
+.wb-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.wb-section-head h2 {
+  margin: 3px 0;
+}
+.wb-section-head p {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.wb-section-head > span {
+  font-size: 11px;
+  color: var(--wb-muted);
+  white-space: nowrap;
+}
+.wb-shell .wb-primary {
+  background: var(--wb-blue);
+  border-color: var(--wb-blue);
+  color: #fff;
+}
+.wb-shell .wb-primary:hover:not(:disabled) {
+  background: #075972;
+}
+.wb-shell button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.wb-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+.wb-actions button {
+  font-size: 11px;
+  padding: 5px 10px;
+}

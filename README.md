@@ -1,6 +1,8 @@
 # 容量治理工作台 / Capacity Desk
 
-工作台包含“系统总览”“存量治理”和“增量管控”菜单。其中“容量评估”使用 Vue 3 + TypeScript 前端、Python 3.11 + FastAPI API、独立 Worker，SQLAlchemy + MySQL 持久化；其他菜单从治理页面复制，目前使用静态演示数据，不读取容量评估后端。提供本地 SQLite **模拟模式**，用于未连接内网时验证容量评估完整流程。
+工作台统一使用 Vue 3 + TypeScript，包含“系统总览”“存量治理”和“增量管控”菜单。“容量评估”使用 Python 3.11 + FastAPI API、独立 Worker、SQLAlchemy + MySQL 持久化；其他菜单保留原治理页面的示例数据和演示交互，不读取容量评估后端。提供本地 SQLite **模拟模式**，用于未连接内网时验证容量评估完整流程。
+
+前端只有 Vite 标准挂载页 `frontend/index.html`；工作台菜单分别实现为 `frontend/src/governance/` 下的 Vue 组件，容量评估为 `AssessmentView.vue`，不再使用独立静态 HTML 页面或 iframe。演示菜单中的治理流程、资源申请仿真、规则目录和本地工作记录均不会创建真实工单或执行生产变更。
 
 需求基线见 [需求与设计方案.md](需求与设计方案.md)。当前包含：系统任务中心、系统/组件/集群三级进度、系统多选、任务复用、有限重试、历史快照、规格表、三条历史曲线、请求响应证据、异常日志及 CSV 导出。
 
@@ -29,7 +31,7 @@ PYTHONPATH=backend .venv/bin/python -m app.worker
 npm --prefix frontend run dev -- --port 5174 --strictPort
 ```
 
-访问 `http://127.0.0.1:5174` 进入治理工作台，在“增量管控 / 容量评估”使用原有评估功能。也可直接访问 `http://127.0.0.1:5174/assessment.html`。API 文档位于 `http://127.0.0.1:8100/docs`。默认数据库 `demo.db` 不进入 Git。没有 Worker 时只能查看数据，任务不会执行；三个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
+访问 `http://127.0.0.1:5174` 进入治理工作台，在“增量管控 / 容量评估”使用评估功能。菜单状态保存在 URL 的 hash 中，可直接访问 `http://127.0.0.1:5174/#assessment`。API 文档位于 `http://127.0.0.1:8100/docs`。默认数据库 `demo.db` 不进入 Git。没有 Worker 时只能查看数据，任务不会执行；三个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
 
 也可执行 `./scripts/dev.sh` 启动三项服务；默认前端 5174、API 8100，已占用端口不会被清理。首次启动前仍须安装依赖并初始化数据库。
 
@@ -96,7 +98,7 @@ npm --prefix frontend run build
 backend/app/       配置、模型、适配、编排、API、Worker
 backend/tests/     异常、重试、并发复用、恢复与导出测试
 frontend/src/      Vue 页面、独立组件、曲线辅助函数
-frontend/public/governance/  复制的治理工作台页面及交互
+frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 scripts/           本地运行工具
 ```
 

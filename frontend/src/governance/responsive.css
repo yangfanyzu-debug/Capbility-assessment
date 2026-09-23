@@ -1,0 +1,160 @@
+@media (max-width: 1180px) {
+  .wb-overview-grid {
+    grid-template-columns: 1fr;
+  }
+  .wb-lower-grid {
+    grid-template-columns: 1fr;
+  }
+  .wb-map-groups {
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  }
+  .wb-flow-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 850px) {
+  .wb-shell {
+    display: block;
+  }
+  .wb-sidebar {
+    position: relative;
+    height: auto;
+    padding: 10px 14px;
+  }
+  .wb-brand {
+    padding: 0 0 8px;
+  }
+  .wb-nav-search,
+  .wb-sidebar-note,
+  .wb-nav-heading {
+    display: none;
+  }
+  .wb-sidebar nav {
+    display: flex;
+    overflow: auto;
+    gap: 5px;
+  }
+  .wb-nav-group {
+    display: flex;
+    flex: none;
+    padding: 0;
+    border: 0;
+  }
+  .wb-nav-item {
+    width: auto;
+    white-space: nowrap;
+    padding: 8px 10px !important;
+  }
+  .wb-header {
+    padding: 8px 16px;
+  }
+  .wb-header-source {
+    display: none;
+  }
+  .wb-content {
+    padding: 16px 14px 44px;
+  }
+  .wb-content-assessment {
+    padding: 0;
+  }
+  .wb-map-lane {
+    grid-template-columns: 1fr;
+  }
+  .wb-map-axis {
+    flex-direction: row;
+    align-items: center;
+    border-bottom: 1px solid var(--wb-line);
+    border-right: 0;
+    padding: 12px;
+  }
+  .wb-map-axis strong {
+    margin: 0;
+  }
+  .wb-page-head,
+  .wb-context,
+  .wb-profile-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wb-rules-layout,
+  .wb-topology-grid,
+  .wb-sim-grid,
+  .wb-insight-grid {
+    grid-template-columns: 1fr;
+  }
+  .wb-component-lane {
+    grid-template-columns: 115px 1fr;
+  }
+  .wb-system-row {
+    grid-template-columns: minmax(140px, 1fr) repeat(2, 45px) 38px;
+  }
+  .wb-system-row .wb-metric:nth-of-type(3),
+  .wb-system-row .wb-metric:nth-of-type(4) {
+    display: none;
+  }
+  .wb-equipment {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .wb-cascade select {
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media (max-width: 550px) {
+  .wb-flow-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .wb-map-groups {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wb-component-lane {
+    grid-template-columns: 1fr;
+  }
+  .wb-cluster-list button {
+    min-width: 0;
+    width: 100%;
+  }
+  .wb-cascade {
+    flex-direction: column;
+  }
+  .wb-rule-card {
+    flex-direction: column;
+  }
+  .wb-card {
+    padding: 15px;
+  }
+  .wb-page-head h1 {
+    font-size: 23px;
+  }
+}
+@media print {
+  .wb-sidebar,
+  .wb-header,
+  .wb-agent-button,
+  .wb-wizard-steps,
+  .wb-wizard-actions {
+    display: none !important;
+  }
+  .wb-shell {
+    display: block;
+  }
+  .wb-content {
+    padding: 0;
+  }
+  .wb-report {
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 550px) {
+  .wb-content-assessment .workspace-heading {
+    display: block;
+  }
+  .wb-content-assessment .workspace-heading button {
+    margin-top: 12px;
+    white-space: nowrap;
+  }
+}

@@ -1,0 +1,86 @@
+.wb-agent-button {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 4;
+  box-shadow: 0 8px 22px rgba(29, 54, 80, 0.14);
+  background: #fff !important;
+  border-radius: 28px !important;
+  padding: 9px 12px !important;
+  font-size: 11px !important;
+}
+.wb-agent-button span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e6f2f7;
+  width: 24px;
+  height: 24px;
+  color: var(--wb-blue);
+}
+.wb-agent-backdrop {
+  place-items: stretch end;
+  padding: 0;
+}
+.wb-agent-drawer {
+  width: min(420px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  box-shadow: -18px 0 60px rgba(0, 0, 0, 0.18);
+}
+.wb-agent-drawer header {
+  padding: 22px;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--wb-line);
+}
+.wb-agent-drawer h2 {
+  margin: 6px 0;
+}
+.wb-agent-drawer p {
+  font-size: 11px;
+  color: var(--wb-muted);
+}
+.wb-agent-drawer header button {
+  border: 0;
+  background: none;
+  font-size: 22px;
+}
+.wb-agent-records {
+  flex: 1;
+  overflow: auto;
+  padding: 18px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.wb-agent-records article {
+  border: 1px solid var(--wb-line);
+  border-radius: 8px;
+  padding: 13px;
+}
+.wb-agent-records small,
+.wb-agent-records strong {
+  display: block;
+}
+.wb-agent-records small {
+  font-size: 10px;
+}
+.wb-agent-records strong {
+  font-size: 12px;
+  margin: 5px 0;
+}
+.wb-agent-drawer form {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border-top: 1px solid var(--wb-line);
+}
+.wb-agent-drawer form label {
+  font-size: 11px;
+}
+.wb-agent-drawer form button {
+  justify-self: end;
+}

@@ -1,0 +1,76 @@
+.wb-map-lane {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.wb-map-axis {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  padding: 22px;
+  background: #f0f5f9;
+  border-right: 1px solid var(--wb-line);
+}
+.wb-axis-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #dce9f4;
+  color: #315d91;
+  font-weight: 700;
+}
+.wb-map-axis strong {
+  margin-top: 6px;
+}
+.wb-map-axis small {
+  font:
+    9px ui-monospace,
+    monospace;
+  color: var(--wb-muted);
+}
+.wb-map-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0;
+}
+.wb-map-group {
+  padding: 20px;
+  border-right: 1px solid #edf0f4;
+  border-bottom: 1px solid #edf0f4;
+}
+.wb-map-group h2 {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.wb-map-tiles {
+  display: grid;
+  gap: 5px;
+}
+.wb-map-tile {
+  display: flex !important;
+  justify-content: space-between !important;
+  text-align: left;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 9px !important;
+  border: 1px solid transparent !important;
+  background: #f8fafc !important;
+  border-radius: 6px !important;
+  color: #42566c !important;
+  font-size: 11px !important;
+}
+.wb-map-tile:hover {
+  border-color: #a7c2d7 !important;
+  background: #edf5fa !important;
+}
+.wb-map-tile em {
+  font-style: normal;
+  color: #b34a43;
+  background: #fbeeed;
+  border-radius: 4px;
+  padding: 0 5px;
+}

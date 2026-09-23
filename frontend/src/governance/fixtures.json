@@ -1,0 +1,1175 @@
+{
+  "systems": [
+    {
+      "id": "payment",
+      "code": "PAY",
+      "name": "S支付平台",
+      "domain": "支付业务域",
+      "risk": 82,
+      "waste": 18,
+      "skew": 64,
+      "priority": 94,
+      "level": "P1",
+      "hint": "6 天后触达磁盘风险线",
+      "low": 4,
+      "high": 12,
+      "normal": 11,
+      "total": 27
+    },
+    {
+      "id": "ledger",
+      "code": "ACT",
+      "name": "S新核心_账户处理",
+      "domain": "核心账户域",
+      "risk": 21,
+      "waste": 16,
+      "skew": 19,
+      "priority": 32,
+      "level": "P3",
+      "hint": "整体容量稳定"
+    },
+    {
+      "id": "risk",
+      "code": "AUTH",
+      "name": "S新核心_授权交易",
+      "domain": "授权交易域",
+      "risk": 58,
+      "waste": 22,
+      "skew": 49,
+      "priority": 67,
+      "level": "P2",
+      "hint": "CPU 30 日持续增长",
+      "low": 5,
+      "high": 9,
+      "normal": 15,
+      "total": 29
+    },
+    {
+      "id": "data",
+      "code": "DASP",
+      "name": "S新核心_数据&应用服务",
+      "domain": "数据应用域",
+      "risk": 61,
+      "waste": 35,
+      "skew": 72,
+      "priority": 78,
+      "level": "P2",
+      "hint": "MySQL 内存偏离基线 21%"
+    },
+    {
+      "id": "realtime",
+      "code": "DSI",
+      "name": "S实时数据服务",
+      "domain": "实时数据域",
+      "risk": 35,
+      "waste": 29,
+      "skew": 43,
+      "priority": 49,
+      "level": "P3",
+      "hint": "整体容量稳定"
+    },
+    {
+      "id": "channel",
+      "code": "DPS",
+      "name": "S数据服务网关",
+      "domain": "数据服务域",
+      "risk": 24,
+      "waste": 71,
+      "skew": 31,
+      "priority": 55,
+      "level": "P3",
+      "hint": "Nginx 存在降配空间",
+      "low": 14,
+      "high": 3,
+      "normal": 7,
+      "total": 24
+    },
+    {
+      "id": "billing",
+      "code": "BPC",
+      "name": "S账单打印系统",
+      "domain": "账单服务域",
+      "risk": 27,
+      "waste": 33,
+      "skew": 24,
+      "priority": 41,
+      "level": "P3",
+      "hint": "整体容量稳定"
+    },
+    {
+      "id": "labels",
+      "code": "LMP",
+      "name": "S用户标签数据",
+      "domain": "用户标签域",
+      "risk": 31,
+      "waste": 42,
+      "skew": 38,
+      "priority": 46,
+      "level": "P3",
+      "hint": "整体容量稳定"
+    },
+    {
+      "id": "customer",
+      "code": "CIMS",
+      "name": "S客户信息治理系统",
+      "domain": "客户信息域",
+      "risk": 19,
+      "waste": 48,
+      "skew": 22,
+      "priority": 38,
+      "level": "P3",
+      "hint": "整体容量稳定"
+    }
+  ],
+  "managedSystems": [
+    {
+      "id": "payment",
+      "code": "PAY",
+      "name": "S支付平台",
+      "domain": "支付业务域",
+      "risk": 82,
+      "waste": 18,
+      "skew": 64,
+      "priority": 94,
+      "level": "P1",
+      "hint": "6 天后触达磁盘风险线",
+      "low": 4,
+      "high": 12,
+      "normal": 11,
+      "total": 27
+    },
+    {
+      "id": "risk",
+      "code": "AUTH",
+      "name": "S新核心_授权交易",
+      "domain": "授权交易域",
+      "risk": 58,
+      "waste": 22,
+      "skew": 49,
+      "priority": 67,
+      "level": "P2",
+      "hint": "CPU 30 日持续增长",
+      "low": 5,
+      "high": 9,
+      "normal": 15,
+      "total": 29
+    },
+    {
+      "id": "channel",
+      "code": "DPS",
+      "name": "S数据服务网关",
+      "domain": "数据服务域",
+      "risk": 24,
+      "waste": 71,
+      "skew": 31,
+      "priority": 55,
+      "level": "P3",
+      "hint": "Nginx 存在降配空间",
+      "low": 14,
+      "high": 3,
+      "normal": 7,
+      "total": 24
+    }
+  ],
+  "systemDetails": {
+    "payment": {
+      "component": "GreatDB 磁盘",
+      "subject": "bjd-pay-greatdb-010-kzx / 30 DAYS",
+      "notes": {
+        "risk": "6 天后磁盘触达 90%",
+        "waste": "整体不存在明显冗余",
+        "skew": "节点极差 49.6%",
+        "priority": "紧急 · 本周需要决策"
+      },
+      "stats": [
+        [
+          "昨日平均",
+          "61.6%"
+        ],
+        [
+          "昨日峰值",
+          "87.6%"
+        ],
+        [
+          "偏离基线",
+          "+18.4%"
+        ],
+        [
+          "预计达 90%",
+          "6 天"
+        ]
+      ],
+      "nodes": [
+        [
+          "greatdb-010",
+          87.6,
+          "var(--red)"
+        ],
+        [
+          "greatdb-011",
+          76.1,
+          "var(--amber)"
+        ],
+        [
+          "greatdb-012",
+          65.2,
+          "var(--mint)"
+        ],
+        [
+          "greatdb-013",
+          42.7,
+          "var(--cyan)"
+        ],
+        [
+          "greatdb-014",
+          38,
+          "var(--cyan)"
+        ],
+        [
+          "greatdb-015",
+          45.1,
+          "var(--cyan)"
+        ]
+      ],
+      "spread": "MAX−MIN 49.6%",
+      "cause": "不是集群整体容量不足",
+      "body": "6 个节点中仅 1 个进入高水位，另有 2 个节点低于 45%。优先检查分片、归档和节点权重，不建议直接全量扩容。",
+      "decision": "先修复归档策略；若 3 天后增速未回落，再增加 2 个节点并重平衡。"
+    },
+    "risk": {
+      "component": "授权交易计算集群 CPU",
+      "subject": "auth-score-worker / 30 DAYS",
+      "notes": {
+        "risk": "30 日持续增长",
+        "waste": "低峰仍有回收空间",
+        "skew": "批处理节点偏高",
+        "priority": "重点 · 观察后决策"
+      },
+      "stats": [
+        [
+          "昨日平均",
+          "52.4%"
+        ],
+        [
+          "昨日峰值",
+          "74.2%"
+        ],
+        [
+          "偏离基线",
+          "+11.7%"
+        ],
+        [
+          "预计达 80%",
+          "14 天"
+        ]
+      ],
+      "nodes": [
+        [
+          "auth-calc-01",
+          74.2,
+          "var(--amber)"
+        ],
+        [
+          "auth-calc-02",
+          69.8,
+          "var(--amber)"
+        ],
+        [
+          "auth-calc-03",
+          58.6,
+          "var(--mint)"
+        ],
+        [
+          "auth-calc-04",
+          46.9,
+          "var(--cyan)"
+        ],
+        [
+          "auth-calc-05",
+          51.3,
+          "var(--mint)"
+        ],
+        [
+          "auth-calc-06",
+          43.5,
+          "var(--cyan)"
+        ]
+      ],
+      "spread": "MAX−MIN 30.7%",
+      "cause": "增长来自批处理窗口叠加",
+      "body": "CPU 增长集中在夜间授权规则重算窗口，在线交易水位仍稳定。建议先拆分批处理权重并观察峰值是否回落。",
+      "decision": "先调低批处理并发并错峰执行；若 7 天后 CPU P95 仍高于 70%，再评估增加 2 个计算节点。"
+    },
+    "channel": {
+      "component": "Nginx 入口规格",
+      "subject": "dps-ingress-nginx / 30 DAYS",
+      "notes": {
+        "risk": "容量风险较低",
+        "waste": "规格高于同类中位数",
+        "skew": "节点分布稳定",
+        "priority": "常规 · 可排期降配"
+      },
+      "stats": [
+        [
+          "昨日平均",
+          "18.9%"
+        ],
+        [
+          "昨日峰值",
+          "31.4%"
+        ],
+        [
+          "同类规格",
+          "2.1×"
+        ],
+        [
+          "预计可回收",
+          "16C"
+        ]
+      ],
+      "nodes": [
+        [
+          "dps-nginx-01",
+          31.4,
+          "var(--cyan)"
+        ],
+        [
+          "dps-nginx-02",
+          28.6,
+          "var(--cyan)"
+        ],
+        [
+          "dps-nginx-03",
+          25.2,
+          "var(--mint)"
+        ],
+        [
+          "dps-nginx-04",
+          22.8,
+          "var(--mint)"
+        ],
+        [
+          "dps-nginx-05",
+          26.1,
+          "var(--mint)"
+        ],
+        [
+          "dps-nginx-06",
+          24.7,
+          "var(--mint)"
+        ]
+      ],
+      "spread": "MAX−MIN 8.6%",
+      "cause": "风险低但资源规格偏大",
+      "body": "Nginx 节点利用率长期低位且节点分布稳定，主要问题不是风险，而是单实例规格高于同类系统中位数。",
+      "decision": "先灰度 2 台由 16C32G 降至 8C16G，观察 7 天无异常后再完成整组降配。"
+    }
+  },
+  "systemProfiles": {
+    "payment": {
+      "components": [
+        {
+          "name": "GreatDB",
+          "role": "核心交易数据库",
+          "clusters": [
+            {
+              "name": "pay-greatdb-prod",
+              "clusterRole": "primary",
+              "level": "P1",
+              "summary": "6 台 · 8C32G · 主从分片",
+              "servers": [
+                "greatdb-010",
+                "greatdb-011",
+                "greatdb-012",
+                "greatdb-013",
+                "greatdb-014",
+                "greatdb-015"
+              ]
+            },
+            {
+              "name": "pay-greatdb-haproxy",
+              "clusterRole": "standby",
+              "level": "P2",
+              "summary": "4 台 · 4C8G · 访问代理",
+              "servers": [
+                "haproxy-001",
+                "haproxy-002",
+                "haproxy-003",
+                "haproxy-004"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Redis",
+          "role": "交易缓存与会话",
+          "clusters": [
+            {
+              "name": "pay-redis-prod",
+              "clusterRole": "primary",
+              "level": "P2",
+              "summary": "5 台 · 8C32G · 观察期",
+              "servers": [
+                "redis-010",
+                "redis-011",
+                "redis-012",
+                "redis-013",
+                "redis-014"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Java 应用",
+          "role": "支付、订单、清结算服务",
+          "clusters": [
+            {
+              "name": "pay-core-app",
+              "clusterRole": "primary",
+              "level": "P1",
+              "summary": "12 台 · 8C16G · 双机房",
+              "servers": [
+                "pay-app-001",
+                "pay-app-002",
+                "pay-app-003",
+                "pay-app-004",
+                "pay-app-005",
+                "pay-app-006",
+                "pay-app-007",
+                "pay-app-008",
+                "pay-app-009",
+                "pay-app-010",
+                "pay-app-011",
+                "pay-app-012"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "risk": {
+      "components": [
+        {
+          "name": "Java 应用",
+          "role": "授权规则与交易服务",
+          "clusters": [
+            {
+              "name": "auth-score-worker",
+              "clusterRole": "standby",
+              "level": "P2",
+              "summary": "6 台 · 8C32G · CPU 增长",
+              "servers": [
+                "auth-calc-01",
+                "auth-calc-02",
+                "auth-calc-03",
+                "auth-calc-04",
+                "auth-calc-05",
+                "auth-calc-06"
+              ]
+            },
+            {
+              "name": "auth-online-api",
+              "clusterRole": "primary",
+              "level": "P1",
+              "summary": "8 台 · 8C16G · 在线链路",
+              "servers": [
+                "auth-api-001",
+                "auth-api-002",
+                "auth-api-003",
+                "auth-api-004",
+                "auth-api-005",
+                "auth-api-006",
+                "auth-api-007",
+                "auth-api-008"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Redis",
+          "role": "授权规则与交易缓存",
+          "clusters": [
+            {
+              "name": "auth-redis-prod",
+              "clusterRole": "primary",
+              "level": "P2",
+              "summary": "4 台 · 4C16G · 稳定",
+              "servers": [
+                "auth-redis-001",
+                "auth-redis-002",
+                "auth-redis-003",
+                "auth-redis-004"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "channel": {
+      "components": [
+        {
+          "name": "Nginx",
+          "role": "统一入口与流量转发",
+          "clusters": [
+            {
+              "name": "dps-ingress-nginx",
+              "clusterRole": "primary",
+              "level": "P3",
+              "summary": "6 台 · 16C32G · 可降配",
+              "servers": [
+                "dps-nginx-01",
+                "dps-nginx-02",
+                "dps-nginx-03",
+                "dps-nginx-04",
+                "dps-nginx-05",
+                "dps-nginx-06"
+              ]
+            },
+            {
+              "name": "dps-edge-nginx",
+              "clusterRole": "standby",
+              "level": "P3",
+              "summary": "4 台 · 8C16G · 灰度入口",
+              "servers": [
+                "dps-edge-01",
+                "dps-edge-02",
+                "dps-edge-03",
+                "dps-edge-04"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Java 应用",
+          "role": "数据服务协议转换",
+          "clusters": [
+            {
+              "name": "dps-adapter-service",
+              "clusterRole": "primary",
+              "level": "P2",
+              "summary": "8 台 · 8C16G · 多协议",
+              "servers": [
+                "dps-app-001",
+                "dps-app-002",
+                "dps-app-003",
+                "dps-app-004",
+                "dps-app-005",
+                "dps-app-006",
+                "dps-app-007",
+                "dps-app-008"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "overviewGovernance": {
+    "payment": {
+      "recommendations": [
+        {
+          "id": "pay-greatdb",
+          "title": "先修复归档策略，再评估扩容",
+          "target": "GreatDB · pay-greatdb-prod",
+          "body": "单节点磁盘峰值 87.6%，节点极差 49.6%。建议先校验归档与分片权重，3 天后增速未回落再扩容。",
+          "cluster": "pay-greatdb-prod",
+          "jiraNo": "ACT-1842",
+          "cicdNo": "ACT-CHUG-20260826-0001"
+        },
+        {
+          "id": "pay-redis",
+          "title": "Redis 采用渐进缩容",
+          "target": "Redis · pay-redis-prod",
+          "body": "5 个实例连续 30 日 CPU 与内存峰值偏低，建议先缩减 1 台并观察完整业务周期。",
+          "cluster": "pay-redis-prod",
+          "jiraNo": "ACT-1839",
+          "cicdNo": "ACT-CHUG-20260826-0002"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "CAP-1842",
+          "title": "GreatDB 磁盘容量风险处置",
+          "owner": "陈哲",
+          "stage": 2,
+          "status": "变更评审",
+          "workOrder": "ACT-1842",
+          "workStatus": "评审中",
+          "action": "查看证据"
+        },
+        {
+          "id": "CAP-1839",
+          "title": "Redis 低利用实例缩容验证",
+          "owner": "王璐",
+          "stage": 3,
+          "status": "观察第 3/7 天",
+          "workOrder": "ACT-1839",
+          "workStatus": "实施完成",
+          "action": "效果验证"
+        }
+      ],
+      "verification": {
+        "ticket": "CAP-1839",
+        "title": "Redis 缩容观察",
+        "day": "第 3/7 天",
+        "status": "观察正常",
+        "beforeCpu": "18%",
+        "afterCpu": "31%",
+        "memory": "23% → 36%",
+        "alerts": "0 / 0",
+        "conclusion": "效果符合预期，暂不继续缩容。待覆盖周末批处理窗口后，再评估由 5 台缩至 4 台。"
+      }
+    },
+    "risk": {
+      "recommendations": [
+        {
+          "id": "risk-batch",
+          "title": "拆分夜间批处理并发",
+          "target": "Java 应用 · auth-score-worker",
+          "body": "CPU 增长集中在授权规则重算窗口，建议先将批处理并发降低 30%，并与在线交易错峰。",
+          "cluster": "auth-score-worker",
+          "jiraNo": "ACT-1868",
+          "cicdNo": "ACT-CHUG-20260826-0003"
+        },
+        {
+          "id": "risk-cpu",
+          "title": "连续观察 CPU P95 后再扩容",
+          "target": "Java 应用 · auth-online-api",
+          "body": "在线链路当前仍稳定。若调整批处理后 7 天 CPU P95 仍高于 70%，再增加 2 个计算节点。",
+          "cluster": "auth-online-api",
+          "jiraNo": "ACT-1871",
+          "cicdNo": "ACT-CHUG-20260826-0004"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "CAP-1868",
+          "title": "授权规则批处理错峰治理",
+          "owner": "周敏",
+          "stage": 2,
+          "status": "变更评审",
+          "workOrder": "ACT-1868",
+          "workStatus": "评审中",
+          "action": "查看证据"
+        }
+      ],
+      "verification": {
+        "ticket": "CAP-1861",
+        "title": "授权计算错峰观察",
+        "day": "第 2/7 天",
+        "status": "趋势改善",
+        "beforeCpu": "74%",
+        "afterCpu": "62%",
+        "memory": "48% → 46%",
+        "alerts": "0 / 0",
+        "conclusion": "夜间 CPU 峰值已回落 12 个百分点，在线交易延迟无回归；继续观察月底规则重算窗口。"
+      }
+    },
+    "channel": {
+      "recommendations": [
+        {
+          "id": "channel-nginx",
+          "title": "Nginx 先灰度降配 2 台",
+          "target": "Nginx · dps-ingress-nginx",
+          "body": "实例规格高于同类中位数 2.1 倍，建议将 2 台由 16C32G 灰度降至 8C16G，观察 7 天。",
+          "cluster": "dps-ingress-nginx",
+          "jiraNo": "ACT-1831",
+          "cicdNo": "ACT-CHUG-20260826-0005"
+        },
+        {
+          "id": "channel-edge",
+          "title": "回收边缘入口冗余配额",
+          "target": "Nginx · dps-edge-nginx",
+          "body": "灰度入口长期低使用率且流量分布稳定，可在保留故障冗余的前提下回收 8C / 16GB。",
+          "cluster": "dps-edge-nginx",
+          "jiraNo": "ACT-1876",
+          "cicdNo": "ACT-CHUG-20260826-0006"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "CAP-1831",
+          "title": "Nginx 节点规格降配",
+          "owner": "李琦",
+          "stage": 1,
+          "status": "方案待提单",
+          "workOrder": "",
+          "workStatus": "",
+          "action": "查看方案"
+        }
+      ],
+      "verification": {
+        "ticket": "CAP-1827",
+        "title": "Nginx 灰度降配验证",
+        "day": "第 5/7 天",
+        "status": "观察正常",
+        "beforeCpu": "19%",
+        "afterCpu": "34%",
+        "memory": "28% → 41%",
+        "alerts": "0 / 0",
+        "conclusion": "降配节点仍有充足余量，连接错误率与 P95 延迟无变化；观察期结束后可推广至剩余节点。"
+      }
+    }
+  },
+  "governanceMapRows": [
+    {
+      "label": "用户视角",
+      "code": "USER VIEW",
+      "groups": [
+        {
+          "name": "渠道",
+          "items": [
+            [
+              "S动卡空间"
+            ],
+            [
+              "S公众号平台"
+            ],
+            [
+              "S短信系统"
+            ],
+            [
+              "S电邮系统",
+              1
+            ],
+            [
+              "S内容管理系统"
+            ],
+            [
+              "S小程序管理系统"
+            ],
+            [
+              "S新零售生态应用"
+            ],
+            [
+              "S企业微信客户管理系统"
+            ],
+            [
+              "S直播系统"
+            ]
+          ]
+        },
+        {
+          "name": "用户体系",
+          "items": [
+            [
+              "S用户体系"
+            ],
+            [
+              "S财富综合门户"
+            ],
+            [
+              "S渠道用卡服务"
+            ],
+            [
+              "S中收优品商城"
+            ],
+            [
+              "S中收商旅商城"
+            ],
+            [
+              "S本邦生活"
+            ]
+          ]
+        },
+        {
+          "name": "支付",
+          "items": [
+            [
+              "S支付平台",
+              2
+            ],
+            [
+              "S外卡收单系统"
+            ],
+            [
+              "S信收付产品系统"
+            ],
+            [
+              "S手机Pay管理系统"
+            ]
+          ]
+        },
+        {
+          "name": "产品",
+          "items": [
+            [
+              "S增值服务套餐系统"
+            ],
+            [
+              "S网络申卡",
+              1
+            ],
+            [
+              "S分期渠道服务系统"
+            ]
+          ]
+        },
+        {
+          "name": "基础账户",
+          "items": [
+            [
+              "S负债账户"
+            ],
+            [
+              "S积分账户"
+            ],
+            [
+              "S权益账户"
+            ],
+            [
+              "S新核心_账户处理",
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "平台视角",
+      "code": "PLATFORM VIEW",
+      "groups": [
+        {
+          "name": "应用级平台",
+          "items": [
+            [
+              "S搜索引擎"
+            ],
+            [
+              "S地图服务"
+            ],
+            [
+              "S文件传输平台"
+            ],
+            [
+              "S推荐引擎"
+            ],
+            [
+              "S操作风险量化管理平台"
+            ]
+          ]
+        },
+        {
+          "name": "系统级平台",
+          "items": [
+            [
+              "S容器云平台",
+              13
+            ],
+            [
+              "S应用级服务监控",
+              1
+            ],
+            [
+              "S服务总线"
+            ],
+            [
+              "S分布式数据库",
+              1
+            ],
+            [
+              "S日志云平台"
+            ],
+            [
+              "S数据服务网关"
+            ]
+          ]
+        },
+        {
+          "name": "信息安全",
+          "items": [
+            [
+              "S安全监控"
+            ],
+            [
+              "S互联网安全服务系统"
+            ],
+            [
+              "S内部安全工具",
+              4
+            ]
+          ]
+        },
+        {
+          "name": "5G全IP服务",
+          "items": [
+            [
+              "S智能外呼系统"
+            ],
+            [
+              "S全IP智慧坐席平台",
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "label": "职能视角",
+      "code": "FUNCTION VIEW",
+      "groups": [
+        {
+          "name": "渠道支撑",
+          "items": [
+            [
+              "S电销获客下单系统"
+            ],
+            [
+              "S收件数据管理系统"
+            ],
+            [
+              "S电销渠道系统"
+            ],
+            [
+              "S销售综合管理系统"
+            ]
+          ]
+        },
+        {
+          "name": "营销支撑",
+          "items": [
+            [
+              "S抢购抢兑平台"
+            ],
+            [
+              "S供应链管理系统"
+            ],
+            [
+              "S抽奖平台"
+            ],
+            [
+              "S营销活动"
+            ]
+          ]
+        },
+        {
+          "name": "客户服务",
+          "items": [
+            [
+              "S投诉处理系统",
+              1
+            ],
+            [
+              "S知识库",
+              1
+            ],
+            [
+              "S客服作业系统",
+              1
+            ],
+            [
+              "S客户服务策略管理系统"
+            ]
+          ]
+        },
+        {
+          "name": "运营支撑",
+          "items": [
+            [
+              "S商户管理系统"
+            ],
+            [
+              "S参数管理平台"
+            ],
+            [
+              "S制发卡业务管理系统"
+            ],
+            [
+              "S账务平台"
+            ]
+          ]
+        },
+        {
+          "name": "信贷风险",
+          "items": [
+            [
+              "S电子审批系统",
+              18
+            ],
+            [
+              "S授信业务管理系统",
+              2
+            ],
+            [
+              "S资产综合作业系统"
+            ],
+            [
+              "S交易风险侦测系统",
+              1
+            ],
+            [
+              "S新核心_授权交易"
+            ]
+          ]
+        },
+        {
+          "name": "宣信支撑",
+          "items": [
+            [
+              "S协同办公系统"
+            ],
+            [
+              "S人力资源管理系统"
+            ],
+            [
+              "S信用卡中心运营管理系统"
+            ],
+            [
+              "S内部用户认证系统"
+            ]
+          ]
+        },
+        {
+          "name": "科技治理",
+          "items": [
+            [
+              "S开发管理和分析工具"
+            ],
+            [
+              "T项目管理工具"
+            ],
+            [
+              "S发布变更管理工具"
+            ],
+            [
+              "S测试管理和分析工具"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "wzApps": {
+    "ITSM-2026-0812-001": {
+      "title": "S支付平台进行信创改造申请资源",
+      "reason": "S支付平台进行信创改造申请资源，需要10台虚拟机",
+      "business": "支持支付信息的查询与处理",
+      "scenario": "信创改造",
+      "system": "S支付平台（PAY）",
+      "type": "改造",
+      "equip": [
+        {
+          "name": "ES组件",
+          "count": "10台虚拟机",
+          "spec": "4C16G100G",
+          "comp": "es"
+        },
+        {
+          "name": "MySQL",
+          "count": "3台虚拟机",
+          "spec": "4C16G100G",
+          "comp": "mysql"
+        }
+      ]
+    },
+    "ITSM-2026-0813-002": {
+      "title": "S数据服务网关新增扩容申请资源",
+      "reason": "S数据服务网关新增服务模块，需申请8台虚拟机",
+      "business": "支持数据服务请求的接入与转发",
+      "scenario": "新增模块",
+      "system": "S数据服务网关（DPS）",
+      "type": "扩容",
+      "equip": [
+        {
+          "name": "DPS-Web",
+          "count": "8台虚拟机",
+          "spec": "8C32G200G",
+          "comp": "es"
+        }
+      ]
+    }
+  },
+  "wzModuleMenu": [
+    {
+      "label": "ES 组件",
+      "children": [
+        {
+          "label": "基础组件",
+          "children": [
+            {
+              "label": "es-001",
+              "value": "es-001"
+            },
+            {
+              "label": "es-002",
+              "value": "es-002"
+            }
+          ]
+        },
+        {
+          "label": "查询组件",
+          "children": [
+            {
+              "label": "es-search",
+              "value": "es-search"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "HBase",
+      "children": [
+        {
+          "label": "存储层",
+          "children": [
+            {
+              "label": "hbase-001",
+              "value": "hbase-001"
+            },
+            {
+              "label": "hbase-002",
+              "value": "hbase-002"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MySQL",
+      "children": [
+        {
+          "label": "主库",
+          "children": [
+            {
+              "label": "mysql-001",
+              "value": "mysql-001"
+            },
+            {
+              "label": "mysql-002",
+              "value": "mysql-002"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "wzHistPeaks": {
+    "es-001": {
+      "cpu": 30,
+      "mem": 50,
+      "disk": 60
+    },
+    "mysql-001": {
+      "cpu": 10,
+      "mem": 40,
+      "disk": 50
+    }
+  },
+  "wzRecs": {
+    "es-001": {
+      "type": "虚拟机",
+      "cpu": 2,
+      "mem": 14,
+      "countMax": 10,
+      "count": 10
+    },
+    "mysql-001": {
+      "type": "虚拟机",
+      "cpu": 2,
+      "mem": 12,
+      "countMax": 3,
+      "count": 3
+    }
+  }
+}

@@ -1,0 +1,98 @@
+.wb-rules-layout {
+  grid-template-columns: 240px 1fr;
+  align-items: start;
+}
+.wb-rules-tree {
+  display: grid;
+  gap: 7px;
+}
+.wb-rules-tree > strong {
+  font-size: 11px;
+  margin: 7px 0;
+}
+.wb-rules-tree button {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.wb-rules-tree button.active {
+  background: #eaf3f8;
+  color: var(--wb-blue);
+}
+.wb-rules-tree button b {
+  font-size: 10px;
+}
+.wb-rules-tree > p {
+  border-top: 1px solid var(--wb-line);
+  padding-top: 12px;
+  margin-top: 14px;
+  font-size: 10px;
+}
+.wb-rule-summary {
+  display: flex;
+  gap: 20px;
+  background: #f5f8fa;
+  border: 1px solid var(--wb-line);
+  padding: 11px 14px;
+  border-radius: 7px;
+  font-size: 11px;
+  color: var(--wb-muted);
+}
+.wb-rule-summary b {
+  color: var(--wb-blue);
+}
+.wb-rules-search {
+  display: grid;
+  gap: 5px;
+  margin: 16px 0;
+  font-size: 11px;
+  color: var(--wb-muted);
+}
+.wb-rule-list {
+  display: grid;
+  gap: 8px;
+}
+.wb-rule-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--wb-line);
+  border-radius: 8px;
+}
+.wb-rule-card h3 {
+  font-size: 12px;
+}
+.wb-rule-card > span {
+  font-size: 10px;
+  color: var(--wb-muted);
+  white-space: nowrap;
+}
+.wb-rule-card small {
+  font:
+    9px ui-monospace,
+    monospace;
+  color: #95a2b1;
+  word-break: break-all;
+}
+.wb-rule-tags {
+  display: flex;
+  gap: 5px;
+  margin: 7px 0;
+}
+.wb-rule-tags span {
+  background: #edf3f7;
+  color: #4d6e85;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 9px;
+}
+.wb-empty {
+  padding: 36px;
+  text-align: center;
+  font-size: 12px;
+}
