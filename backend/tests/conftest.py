@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 # Import-time engine construction must never fall back to a local database.
 os.environ["DATABASE_URL"] = "mysql+pymysql://test:test@127.0.0.1:3306/capacity_assessment_test"
 
-from app import config, db
+from app import config, db, schema
 
 
 @pytest.fixture
@@ -22,22 +22,22 @@ def database(monkeypatch):
     parsed = make_url(test_url)
     if parsed.drivername != "mysql+pymysql" or parsed.database != "capacity_assessment_test":
         pytest.fail("TEST_DATABASE_URL 必须指向专用的 capacity_assessment_test MySQL 库")
-    schema = f"capacity_test_{uuid4().hex[:16]}"
+    test_schema_name = f"capacity_test_{uuid4().hex[:16]}"
     admin = db.make_engine(parsed.set(database=None))
     with admin.begin() as connection:
-        connection.execute(text(f"CREATE DATABASE `{schema}` CHARACTER SET utf8mb4"))
-    engine = db.make_engine(parsed.set(database=schema))
+        connection.execute(text(f"CREATE DATABASE `{test_schema_name}` CHARACTER SET utf8mb4"))
+    engine = db.make_engine(parsed.set(database=test_schema_name))
     monkeypatch.setattr(config, "REAL_ENABLED", True)
     monkeypatch.setattr(config, "ENVIRONMENT", "local")
     monkeypatch.setattr(config, "PROFILE_URL", "http://127.0.0.1:9212/osenv/metadata/profile")
     monkeypatch.setattr(config, "CAPACITY_URL", "http://127.0.0.1:9960/osenv/cap/daily")
     monkeypatch.setattr(config, "UPSTREAM_SOURCE", "sample")
     try:
-        db.initialize(engine)
+        schema.upgrade(engine)
         monkeypatch.setattr(db, "Session", sessionmaker(engine, expire_on_commit=False))
         yield engine
     finally:
         engine.dispose()
         with admin.begin() as connection:
-            connection.execute(text(f"DROP DATABASE `{schema}`"))
+            connection.execute(text(f"DROP DATABASE `{test_schema_name}`"))
         admin.dispose()

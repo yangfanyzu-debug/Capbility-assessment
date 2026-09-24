@@ -10,8 +10,6 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
-    inspect,
-    text,
 )
 from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.engine import make_url
@@ -20,23 +18,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from .config import DATABASE_URL
 
 TABLE_PREFIX = "cap_"
-LEGACY_TABLE_NAMES = (
-    "scheduler_gate",
-    "batches",
-    "system_runs",
-    "batch_runs",
-    "jobs",
-    "request_logs",
-)
-LEGACY_SIGNATURES = {
-    "scheduler_gate": {"id", "revision"},
-    "batches": {"id", "created", "mode"},
-    "system_runs": {"id", "system_id", "active_key", "profile"},
-    "batch_runs": {"batch_id", "run_id"},
-    "jobs": {"id", "run_id", "collection_round", "lease_until"},
-    "request_logs": {"id", "job_id", "collection_round", "token"},
-}
-LEGACY_ANCHORS = {"scheduler_gate", "system_runs", "request_logs"}
+VERSION_TABLE = f"{TABLE_PREFIX}schema_version"
 
 
 def now():
@@ -144,71 +126,6 @@ engine = make_engine(DATABASE_URL)
 Session = sessionmaker(engine, expire_on_commit=False)
 
 
-def initialize(target=engine):
-    legacy = find_legacy_tables(target)
-    if legacy:
-        raise RuntimeError(
-            f"检测到旧版容量评估表：{', '.join(legacy)}；请先备份并执行 python -m app.migrate_tables"
-        )
-    Base.metadata.create_all(target)
-    _upgrade_request_logs(target)
-    with sessionmaker(target).begin() as session:
-        if session.get(Gate, 1) is None:
-            session.add(Gate(id=1, revision=0))
-
-
-def _upgrade_request_logs(target):
-    """Additive migration for installations created before request evidence was stored."""
-    columns = inspect(target).get_columns(Log.__tablename__)
-    current = {column["name"] for column in columns}
-    definitions = {
-        "request_payload": "JSON NULL",
-        "response_excerpt": "MEDIUMTEXT NULL",
-        "response_bytes": "INTEGER NULL",
-        "response_truncated": "BOOLEAN NULL",
-        "error_stage": "VARCHAR(40) NULL",
-        "error_type": "VARCHAR(80) NULL",
-    }
-    missing = [(name, ddl) for name, ddl in definitions.items() if name not in current]
-    excerpt_type = next(
-        (
-            column["type"].__class__.__name__.upper()
-            for column in columns
-            if column["name"] == "response_excerpt"
-        ),
-        None,
-    )
-    widen_excerpt = excerpt_type not in (None, "MEDIUMTEXT", "LONGTEXT")
-    if not missing and not widen_excerpt:
-        return
-    quote = target.dialect.identifier_preparer.quote
-    with target.begin() as connection:
-        for name, ddl in missing:
-            connection.execute(
-                text(f"ALTER TABLE {quote(Log.__tablename__)} ADD COLUMN {quote(name)} {ddl}")
-            )
-        if widen_excerpt:
-            connection.execute(
-                text(
-                    f"ALTER TABLE {quote(Log.__tablename__)} "
-                    f"MODIFY COLUMN {quote('response_excerpt')} MEDIUMTEXT NULL"
-                )
-            )
-
-
-def find_legacy_tables(target):
-    """Identify this application's old tables without claiming generic names owned by others."""
-    inspector = inspect(target)
-    existing = set(inspector.get_table_names())
-    found = []
-    for name, required in LEGACY_SIGNATURES.items():
-        if name in existing:
-            columns = {column["name"] for column in inspector.get_columns(name)}
-            if required <= columns:
-                found.append(name)
-    return found if LEGACY_ANCHORS.intersection(found) else []
-
-
 @contextmanager
 def transaction():
     with Session.begin() as session:
@@ -221,5 +138,5 @@ def transaction():
             update(Gate).where(Gate.id == 1).values(revision=Gate.revision + 1)
         )
         if result.rowcount != 1:
-            raise RuntimeError("数据库未初始化，请先运行 python -m app.init_db")
+            raise RuntimeError("数据库结构未就绪，请先运行 python -m app.release")
         yield session

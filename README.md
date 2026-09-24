@@ -16,7 +16,7 @@ python3.11 -m venv .venv
 npm --prefix frontend ci
 ```
 
-先准备独立、可写的开发 MySQL 库，并设置 `DATABASE_URL`。只有在该开发库需要建表时才运行 `PYTHONPATH=backend .venv/bin/python -m app.init_db`；不要把自动化测试或初始化指向正式库。项目的 6 张表统一使用 `cap_` 前缀。评估 API、Worker、两个示例接口和前端需分别启动，默认端口依次为 8100、9212、9960 和 5174。
+先准备独立、可写的开发 MySQL 库；项目按新库初始化，不迁移旧评估历史。项目的 6 张业务表统一使用 `cap_` 前缀。评估 API、Worker、两个示例接口和前端需分别启动，默认端口依次为 8100、9212、9960 和 5174。
 
 在仓库根目录设置以下环境变量，并打开五个终端：
 
@@ -27,6 +27,12 @@ export ENABLE_REAL_MODE=true
 export UPSTREAM_SOURCE=sample
 export PROFILE_URL='http://127.0.0.1:9212/osenv/metadata/profile'
 export CAPACITY_URL='http://127.0.0.1:9960/osenv/cap/daily'
+```
+
+首次启动及以后每次发布，先执行一次数据库发布步骤；没有新迁移时不会重复建表：
+
+```bash
+PYTHONPATH=backend .venv/bin/python -m app.release
 ```
 
 评估 API：
@@ -69,7 +75,7 @@ npm --prefix frontend run dev -- --port 5174 --strictPort
 
 ## MySQL 与真实接口配置
 
-只在准备好的目标数据库中初始化；本仓库不包含创建用户、授权或删库脚本。API 和 Worker 必须使用相同环境变量。环境变量由 shell / systemd 注入，程序不自动读取 `.env`。
+只对准备好的目标数据库执行发布步骤；本仓库不包含创建用户、授权或删库脚本。API 和 Worker 必须使用相同环境变量。环境变量由 shell / systemd 注入，程序不自动读取 `.env`。
 
 ```bash
 export DATABASE_URL='mysql+pymysql://USER:PASSWORD@HOST:3306/capacity_assessment?charset=utf8mb4'
@@ -82,15 +88,13 @@ export UPSTREAM_SOURCE='production'
 
 密码的 URL 特殊字符需编码。实际配置不要提交进 Git。所有环境均要求 MySQL、两个上游 URL 和显式启用开关。`UPSTREAM_SOURCE=sample` 会在页面显示示例数据提示。MySQL 应使用 InnoDB；调度通过短事务互斥与唯一键实现，不依赖 MySQL 8 的 SKIP LOCKED。
 
-新库直接运行 `app.init_db`，会创建 `cap_scheduler_gate`、`cap_batches`、`cap_system_runs`、`cap_batch_runs`、`cap_jobs` 和 `cap_request_logs`。已有无前缀旧表时，初始化会停止，避免创建空的新表并隐藏历史记录。升级旧库前先备份，并停止 API 和 Worker；在指向该库的 `DATABASE_URL` 下先预览，再显式执行一次改名，最后初始化：
+数据库结构由 `backend/migrations/` 中的 Alembic 版本迁移管理，版本表名为 `cap_schema_version`。`python -m app.release` 是发布时唯一的数据库准备命令：它检查已应用版本，仅执行缺少的迁移，再核对结构。API 和 Worker 启动时只读检查版本，版本不匹配会拒绝启动，不自行改表。
 
-```bash
-PYTHONPATH=backend .venv/bin/python -m app.migrate_tables
-PYTHONPATH=backend .venv/bin/python -m app.migrate_tables --apply
-PYTHONPATH=backend .venv/bin/python -m app.init_db
-```
+初始迁移创建 `cap_scheduler_gate`、`cap_batches`、`cap_system_runs`、`cap_batch_runs`、`cap_jobs` 和 `cap_request_logs`。这版按全新项目处理，**不迁移或删除旧表/旧数据**；目标库若已存在同名业务表，初始迁移会停止。请为首次上线准备没有这些表的 MySQL 库；库中其他系统的表不受影响。
 
-改名要求 6 张旧表齐全且目标表均不存在，使用一条 MySQL `RENAME TABLE` 语句保留原数据；遇到混合或不完整结构会停止，需要先人工核查。`app.init_db` 还会为旧版 `cap_request_logs` 补充请求证据字段，并将已有响应摘要 `TEXT` 扩容为 `MEDIUMTEXT`，以容纳 64 KiB 摘要。不要对正式库运行本地测试；内网环境的备份、迁移和验证由部署人员执行。
+发布顺序：备份数据库、停止 API 和 Worker、安装新版本依赖、设置 `DATABASE_URL`、执行 `python -m app.release`、确认成功后启动服务。首次发布和后续版本均使用同一命令；新迁移需先审查和在独立测试库验证。MySQL DDL 不能依赖事务整体回滚，迁移异常时先停止发布并从备份恢复或人工修复，不要直接重复尝试。这里的发布命令只准备数据库；当前项目仍由部署人员分别托管前端、API 和 Worker。
+
+开发后续表结构变更时，在开发库生成迁移草稿：`PYTHONPATH=backend .venv/bin/alembic -c backend/alembic.ini revision --autogenerate -m "变更说明"`。必须审查生成的升级和回退语句，再提交迁移文件；发布命令只执行已经提交的迁移。
 
 部署采用 Nginx 静态资源 + `/capacity-assessment/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。页面引用 Google Fonts；完全隔离的内网会回退到系统字体，不影响评估功能。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
 
@@ -116,7 +120,7 @@ PYTHONPATH=backend .venv/bin/python -m app.init_db
 .venv/bin/ruff check backend
 .venv/bin/ruff format --check backend
 .venv/bin/pytest -q
-.venv/bin/python -m compileall -q backend/app
+.venv/bin/python -m compileall -q backend/app backend/migrations
 npm --prefix frontend run lint
 npm --prefix frontend run typecheck
 npm --prefix frontend test
@@ -129,6 +133,7 @@ npm --prefix frontend run build
 
 ```text
 backend/app/       配置、模型、适配、编排、API、Worker
+backend/migrations/  版本化 MySQL 建表与后续迁移
 backend/tests/     异常、重试、并发复用、恢复与导出测试
 mock_upstreams/     两个 FastAPI 上游示例接口
 mock_upstreams/samples/   两份接口响应示例

@@ -4,7 +4,7 @@ import signal
 
 from sqlalchemy import select
 
-from . import config, db
+from . import config, db, schema
 from .db import Job, Log, Run
 from .parsing import InvalidResponse, parse_capacity, parse_profile
 from .service import active_key, settle
@@ -205,6 +205,7 @@ async def execute(work):
 
 
 async def main():
+    schema.require_current()
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

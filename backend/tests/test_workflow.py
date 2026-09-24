@@ -368,30 +368,13 @@ def test_mysql_response_excerpt_uses_mediumtext():
     assert "response_excerpt MEDIUMTEXT" in statement
 
 
-def test_additive_request_log_migration(database):
-    from sqlalchemy import inspect, text
+def test_database_release_is_idempotent(database):
+    from sqlalchemy import inspect
 
-    Log.__table__.drop(database)
-    with database.begin() as connection:
-        connection.execute(
-            text(
-                "CREATE TABLE cap_request_logs (id INTEGER PRIMARY KEY AUTO_INCREMENT, "
-                "job_id VARCHAR(32), response_excerpt TEXT NULL, "
-                "started DOUBLE, finished DOUBLE, http_status INTEGER, outcome VARCHAR(40), "
-                "message TEXT, attempt INTEGER, collection_round INTEGER, token VARCHAR(32))"
-            )
-        )
-    db.initialize(database)
-    columns = {
-        column["name"]: column["type"]
-        for column in inspect(database).get_columns("cap_request_logs")
-    }
-    assert {
-        "request_payload",
-        "response_excerpt",
-        "response_bytes",
-        "response_truncated",
-        "error_stage",
-        "error_type",
-    } <= columns.keys()
-    assert columns["response_excerpt"].__class__.__name__.upper() == "MEDIUMTEXT"
+    from app import schema
+
+    schema.upgrade(database)
+    schema.require_current(database)
+    assert inspect(database).get_columns("cap_request_logs")
+    with database.connect() as connection:
+        assert schema.current_revision(connection) == schema.expected_revision()

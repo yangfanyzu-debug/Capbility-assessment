@@ -1,15 +1,23 @@
 import csv
 import io
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import text
 
-from . import config, db, service, overview
+from . import config, db, service, overview, schema
 from .config import CreateBatch
 
-app = FastAPI(title="系统集群容量评估", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app):
+    schema.require_current()
+    yield
+
+
+app = FastAPI(title="系统集群容量评估", version="0.1.0", lifespan=lifespan)
 
 
 def call(fn, *args, **kwargs):
