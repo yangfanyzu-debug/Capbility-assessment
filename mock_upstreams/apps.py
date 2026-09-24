@@ -9,8 +9,9 @@ from pydantic import BaseModel
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILE_SAMPLE = ROOT / "osenv-metadata-profile-response.sample.json"
-CAPACITY_SAMPLE = ROOT / "osenv-cap-daily-response.sample.json"
+SAMPLES = Path(__file__).resolve().parent / "samples"
+PROFILE_SAMPLE = SAMPLES / "osenv-metadata-profile-response.sample.json"
+CAPACITY_SAMPLE = SAMPLES / "osenv-cap-daily-response.sample.json"
 SYSTEMS = ROOT / "systems.json"
 
 profile_app = FastAPI(title="系统画像示例接口")

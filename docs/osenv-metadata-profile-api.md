@@ -118,7 +118,7 @@
 
 ## 5. 响应示例
 
-完整样例见同目录 [`osenv-metadata-profile-response.sample.json`](osenv-metadata-profile-response.sample.json)。
+完整样例见 [`osenv-metadata-profile-response.sample.json`](../mock_upstreams/samples/osenv-metadata-profile-response.sample.json)。
 
 节选（`//` 与 `/* */` 注释仅用于标注省略项，非接口内容；去掉注释后即为合法 JSON）：
 

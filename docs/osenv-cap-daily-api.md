@@ -126,7 +126,7 @@
 
 ### 5.1 完整评估结果
 
-以下为节选（`//` 与 `/* */` 注释仅用于标注省略项，非接口内容；去掉注释后即为合法 JSON）。**完整 90 天数据见同目录 [`osenv-cap-daily-response.sample.json`](osenv-cap-daily-response.sample.json)。**示例内容是模拟数据；`NGINX` 键和上文的 `HAPROXY` 请求示例并非同一次调用，不能据此推断生产数据的对应关系。
+以下为节选（`//` 与 `/* */` 注释仅用于标注省略项，非接口内容；去掉注释后即为合法 JSON）。**完整 90 天数据见 [`osenv-cap-daily-response.sample.json`](../mock_upstreams/samples/osenv-cap-daily-response.sample.json)。**示例内容是模拟数据；`NGINX` 键和上文的 `HAPROXY` 请求示例并非同一次调用，不能据此推断生产数据的对应关系。
 
 ```jsonc
 {
@@ -220,7 +220,7 @@
 ## 7. 样例数据说明
 
 `data.NGINX[0].数据` 的每个指标都是「日期轴 + 数值轴」的二维数组。样例文件
-[`osenv-cap-daily-response.sample.json`](osenv-cap-daily-response.sample.json) 中的三条序列均为
+[`osenv-cap-daily-response.sample.json`](../mock_upstreams/samples/osenv-cap-daily-response.sample.json) 中的三条序列均为
 **90 项**（`2026-06-23` ~ `2026-09-20`），日期轴与数值轴等长。
 
 - 前 17 / 13 / 21 项（`CPU使用率` / `Filesystem space available` / `内存使用率`）为截图实拍的真实值，原样保留在数组开头

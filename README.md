@@ -4,7 +4,7 @@
 
 前端只有 Vite 标准挂载页 `frontend/index.html`；工作台菜单分别实现为 `frontend/src/governance/` 下的 Vue 组件，容量评估为 `AssessmentView.vue`，不再使用独立静态 HTML 页面或 iframe。演示菜单中的治理流程、资源申请仿真、规则目录和本地工作记录均不会创建真实工单或执行生产变更。
 
-需求基线见 [需求与设计方案.md](需求与设计方案.md)。当前包含：系统任务中心、系统/组件/集群三级进度、系统多选、任务复用、有限重试、历史快照、规格表、三条历史曲线、请求响应证据、异常日志及 CSV 导出。
+需求基线见 [需求与设计方案.md](docs/需求与设计方案.md)。当前包含：系统任务中心、系统/组件/集群三级进度、系统多选、任务复用、有限重试、历史快照、规格表、三条历史曲线、请求响应证据、异常日志及 CSV 导出。
 
 ## 本地运行
 
@@ -136,6 +136,8 @@ npm --prefix frontend run build
 backend/app/       配置、模型、适配、编排、API、Worker
 backend/tests/     异常、重试、并发复用、恢复与导出测试
 mock_upstreams/     两个 FastAPI 上游示例接口
+mock_upstreams/samples/   两份接口响应示例
+docs/               接口说明、设计文档与历史验证记录
 frontend/src/      Vue 页面、独立组件、曲线辅助函数
 frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 scripts/           本地运行工具

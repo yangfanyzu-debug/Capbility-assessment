@@ -22,18 +22,6 @@ const configFields: {
   min: number;
   max: number;
 }[] = [
-  {
-    key: "collection_interval",
-    label: "采集重试间隔（秒）",
-    min: 60,
-    max: 86400,
-  },
-  {
-    key: "collection_retries",
-    label: "采集重试次数（不含首次）",
-    min: 0,
-    max: 20,
-  },
   { key: "profile_timeout", label: "画像请求超时（秒）", min: 1, max: 600 },
   { key: "capacity_timeout", label: "容量请求超时（秒）", min: 1, max: 600 },
   { key: "profile_concurrency", label: "画像全局并发上限", min: 1, max: 10 },
@@ -105,7 +93,7 @@ const configFields: {
         <details class="advanced-settings">
           <summary>高级设置 · 超时、并发与技术重试</summary>
           <div class="config-grid">
-            <label v-for="field in configFields.slice(2)" :key="field.key"
+            <label v-for="field in configFields" :key="field.key"
               >{{ field.label
               }}<input
                 v-model.number="draft[field.key]"

@@ -24,8 +24,9 @@ def test_profile_isolation_and_skips():
 
 def test_current_response_samples_match_parser_contract():
     root = Path(__file__).resolve().parents[2]
-    profile = json.loads((root / "osenv-metadata-profile-response.sample.json").read_text())
-    capacity = json.loads((root / "osenv-cap-daily-response.sample.json").read_text())
+    samples = root / "mock_upstreams/samples"
+    profile = json.loads((samples / "osenv-metadata-profile-response.sample.json").read_text())
+    capacity = json.loads((samples / "osenv-cap-daily-response.sample.json").read_text())
     jobs = parse_profile(profile)
     assert any(job["module"] == "CANAL" and job["status"] == "queued" for job in jobs)
     assert any(job["module"] == "微服务" and job["status"] == "skipped" for job in jobs)

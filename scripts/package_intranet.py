@@ -47,9 +47,6 @@ def main():
 
     files = {
         "systems.json": ROOT / "systems.json",
-        "osenv-metadata-profile-response.sample.json": ROOT
-        / "osenv-metadata-profile-response.sample.json",
-        "osenv-cap-daily-response.sample.json": ROOT / "osenv-cap-daily-response.sample.json",
         "backend/requirements.txt": ROOT / "backend/requirements.txt",
     }
     for path in (ROOT / "backend/app").glob("*.py"):
@@ -57,6 +54,8 @@ def main():
     for path in (ROOT / "mock_upstreams").glob("*.py"):
         files[f"mock_upstreams/{path.name}"] = path
     files["mock_upstreams/README.md"] = ROOT / "mock_upstreams/README.md"
+    for path in (ROOT / "mock_upstreams/samples").glob("*.json"):
+        files[f"mock_upstreams/samples/{path.name}"] = path
     for path in (ROOT / "frontend/dist").rglob("*"):
         if path.is_file():
             files[f"frontend/dist/{path.relative_to(ROOT / 'frontend/dist').as_posix()}"] = path
