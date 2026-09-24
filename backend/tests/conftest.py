@@ -23,7 +23,7 @@ def database(monkeypatch):
     if parsed.drivername != "mysql+pymysql" or parsed.database != "capacity_assessment_test":
         pytest.fail("TEST_DATABASE_URL 必须指向专用的 capacity_assessment_test MySQL 库")
     test_schema_name = f"capacity_test_{uuid4().hex[:16]}"
-    admin = db.make_engine(parsed.set(database=None))
+    admin = db.make_engine(parsed.set(database=""))
     with admin.begin() as connection:
         connection.execute(text(f"CREATE DATABASE `{test_schema_name}` CHARACTER SET utf8mb4"))
     engine = db.make_engine(parsed.set(database=test_schema_name))
