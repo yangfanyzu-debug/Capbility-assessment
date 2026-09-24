@@ -21,6 +21,6 @@ output/playwright/
 *.swo
 *~
 
-# 部署产物（deploy/ 含部署脚本但 install.sh 里有 MySQL 密码，不入 git）
+# 本地部署配置和压缩包可能含敏感信息，不入 Git
 deploy/
 *.zip

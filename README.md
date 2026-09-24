@@ -16,9 +16,9 @@ python3.11 -m venv .venv
 npm --prefix frontend ci
 ```
 
-先准备独立、可写的开发 MySQL 库，并设置 `DATABASE_URL`。只有在该开发库需要建表时才运行 `PYTHONPATH=backend .venv/bin/python -m app.init_db`；不要把自动化测试或初始化指向正式库。推荐运行 `./scripts/dev.sh`，一次启动评估 API、Worker、两个示例接口和前端。默认前端 5174、API 8100、画像接口 9212、容量接口 9960；已占用端口不会被清理。
+先准备独立、可写的开发 MySQL 库，并设置 `DATABASE_URL`。只有在该开发库需要建表时才运行 `PYTHONPATH=backend .venv/bin/python -m app.init_db`；不要把自动化测试或初始化指向正式库。评估 API、Worker、两个示例接口和前端需分别启动，默认端口依次为 8100、9212、9960 和 5174。
 
-若分别启动，在仓库根目录设置以下环境变量，并打开五个终端：
+在仓库根目录设置以下环境变量，并打开五个终端：
 
 ```bash
 export APP_ENVIRONMENT=local
@@ -86,18 +86,6 @@ export UPSTREAM_SOURCE='production'
 
 部署采用 Nginx 静态资源 + `/capacity-assessment/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。页面引用 Google Fonts；完全隔离的内网会回退到系统字体，不影响评估功能。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
 
-制作可交付的内网离线包（目标为 Linux x86_64 / Python 3.11）：
-
-```bash
-.venv/bin/python -m pip download --only-binary=:all: --platform manylinux2014_x86_64 \
-  --python-version 3.11 --implementation cp --abi cp311 \
-  -r backend/requirements.txt -d artifacts/wheelhouse-linux-x86_64-py311
-.venv/bin/python scripts/package_intranet.py --base /capacity-assessment/ \
-  --wheels artifacts/wheelhouse-linux-x86_64-py311
-```
-
-压缩包和 SHA256 校验文件输出到 `artifacts/`，包内 `deploy/README.md` 给出目标机安装步骤。`--base` 必须与实际网页路径一致。
-
 ## 关键语义
 
 - 数量与机房来自画像节点，容量节点清单用于核对；集群跨机房拆行但只请求一次。
@@ -139,7 +127,6 @@ mock_upstreams/samples/   两份接口响应示例
 docs/               接口说明、设计文档与历史验证记录
 frontend/src/      Vue 页面、独立组件、曲线辅助函数
 frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
-scripts/           本地运行工具
 ```
 
 技术参考：[Vue TypeScript](https://vuejs.org/guide/typescript/overview)、[SQLAlchemy MySQL](https://docs.sqlalchemy.org/en/20/dialects/mysql.html)。
