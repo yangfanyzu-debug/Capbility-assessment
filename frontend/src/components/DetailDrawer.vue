@@ -161,6 +161,7 @@ onBeforeUnmount(() => {
           <p>
             {{ row?.system_name }} · {{ row?.system_id }}
             <span v-if="row?.mode === 'mock'" class="mock-badge">模拟数据</span>
+            <span v-if="row?.source === 'sample'" class="mock-badge">示例接口数据</span>
           </p>
         </div>
         <div class="button-row">

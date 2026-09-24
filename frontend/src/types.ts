@@ -8,7 +8,6 @@ export interface Options {
   transport_retries: number;
   transport_delay: number;
   stale_days: number;
-  scenario: string;
 }
 export interface System {
   系统ID: string;
@@ -35,6 +34,7 @@ export interface ResultRow {
   next_at: number | null;
   evaluated_at: number | null;
   mode: string;
+  source: string;
   last_dates: Record<string, string | null>;
   origin_job_id: string | null;
 }
@@ -42,6 +42,7 @@ export interface Run {
   id: string;
   system_id: string;
   system_name: string;
+  source: string;
   status: string;
   note: string;
   parent_id: string | null;
@@ -71,6 +72,7 @@ export interface SystemTask {
   system_id: string;
   system_name: string;
   mode: string;
+  source: string;
   status: string;
   note: string;
   created: number;

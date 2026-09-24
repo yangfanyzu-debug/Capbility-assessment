@@ -63,6 +63,7 @@ const recommendation = (item: ComponentTask["clusters"][number]) =>
           <p>
             {{ task.system_id }} · 创建于 {{ time(task.created) }}
             <span v-if="task.parent_id" class="mock-badge">补充评估</span>
+            <span v-if="task.source === 'sample'" class="mock-badge">示例接口数据</span>
           </p>
         </div>
       </div>

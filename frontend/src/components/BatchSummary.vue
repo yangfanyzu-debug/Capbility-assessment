@@ -38,6 +38,7 @@ const finishedSystems = computed(
         <h1>
           批次汇总 · {{ outcomeLabel(batch.outcome) }}
           <span v-if="batch.mode === 'mock'" class="mock-badge">模拟任务</span>
+          <span v-if="batch.runs.some((run) => run.source === 'sample')" class="mock-badge">含示例接口数据</span>
         </h1>
         <p>
           {{ time(batch.created) }} · 系统 {{ finishedSystems }}/{{

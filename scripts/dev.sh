@@ -3,13 +3,18 @@ set -euo pipefail
 TASK_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$TASK_ROOT"
 export PYTHONPATH="$TASK_ROOT/backend"
+export APP_ENVIRONMENT=local
+export ENABLE_REAL_MODE=true
+export UPSTREAM_SOURCE=sample
+export PROFILE_URL=http://127.0.0.1:9212/osenv/metadata/profile
+export CAPACITY_URL=http://127.0.0.1:9960/osenv/cap/daily
 if [[ ! -x .venv/bin/python || ! -d frontend/node_modules ]]; then
   echo '请先按 README 安装依赖并初始化数据库。' >&2
   exit 1
 fi
 .venv/bin/python - <<'PY'
 import socket
-for port in (8100, 5174):
+for port in (8100, 5174, 9212, 9960):
     with socket.socket() as connection:
         connection.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
@@ -32,11 +37,30 @@ cleanup() {
   done
 }
 trap cleanup EXIT INT TERM
+.venv/bin/python -m uvicorn mock_upstreams.apps:profile_app --host 127.0.0.1 --port 9212 &
+TASK_PIDS+=("$!")
+.venv/bin/python -m uvicorn mock_upstreams.apps:capacity_app --host 127.0.0.1 --port 9960 &
+TASK_PIDS+=("$!")
+.venv/bin/python - <<'PY'
+import time
+from urllib.request import urlopen
+
+for port in (9212, 9960):
+    for attempt in range(50):
+        try:
+            with urlopen(f'http://127.0.0.1:{port}/health', timeout=1) as response:
+                if response.status == 200:
+                    break
+        except OSError:
+            time.sleep(0.1)
+    else:
+        raise SystemExit(f'示例接口 {port} 启动失败')
+PY
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8100 &
 TASK_PIDS+=("$!")
 .venv/bin/python -m app.worker &
 TASK_PIDS+=("$!")
 (cd frontend && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) &
 TASK_PIDS+=("$!")
-echo '页面：http://127.0.0.1:5174；按 Ctrl+C 停止本脚本启动的三个进程。'
+echo '页面：http://127.0.0.1:5174/#assessment；按 Ctrl+C 停止本脚本启动的五个进程。'
 wait

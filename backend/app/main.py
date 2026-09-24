@@ -33,14 +33,10 @@ def health():
 def settings():
     return {
         "defaults": config.Options().model_dump(),
-        "real_enabled": bool(
-            config.REAL_ENABLED
-            and config.DATABASE_URL.startswith("mysql")
-            and config.PROFILE_URL
-            and config.CAPACITY_URL
-        ),
+        "real_enabled": config.upstream_ready(),
+        "upstream_source": config.UPSTREAM_SOURCE,
         "environment": config.ENVIRONMENT,
-        "storage": "mysql" if config.DATABASE_URL.startswith("mysql") else "sqlite-demo",
+        "storage": "mysql" if config.DATABASE_URL.startswith("mysql") else "sqlite",
     }
 
 
@@ -55,7 +51,7 @@ def create(request: CreateBatch):
 
 
 @app.get("/api/system-activity")
-def system_activity(mode: str = Query("mock", pattern="^(mock|real)$")):
+def system_activity(mode: str = Query("real", pattern="^(mock|real)$")):
     return overview.activity(mode, service.active_key)
 
 

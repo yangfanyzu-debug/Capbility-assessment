@@ -32,10 +32,9 @@ const options = ref<Options>({
   transport_retries: 2,
   transport_delay: 30,
   stale_days: 7,
-  scenario: "success",
 });
-const mode = ref("mock");
 const realEnabled = ref(false);
+const upstreamSource = ref("production");
 const environment = ref("local");
 const storage = ref("");
 const initialized = ref(false);
@@ -96,7 +95,7 @@ async function refreshActivity() {
   const token = ++activityRevision;
   try {
     const data = await api<Record<string, Activity>>(
-      `/system-activity?mode=${mode.value}`,
+      "/system-activity?mode=real",
     );
     if (token === activityRevision) {
       activity.value = data;
@@ -194,7 +193,7 @@ function backToTasks() {
 }
 
 async function start() {
-  if (!selected.value.length || submitting.value) return;
+  if (!selected.value.length || submitting.value || !realEnabled.value) return;
   submitting.value = true;
   error.value = "";
   try {
@@ -207,7 +206,6 @@ async function start() {
       method: "POST",
       body: JSON.stringify({
         system_ids: selected.value,
-        mode: mode.value,
         options: options.value,
       }),
     });
@@ -243,10 +241,6 @@ async function retry(runId: string) {
   }
 }
 
-watch(mode, () => {
-  activityReady.value = false;
-  void refreshActivity();
-});
 watch(taskStatus, () => {
   if (taskPage.value !== 1) taskPage.value = 1;
   else void loadTasks();
@@ -278,6 +272,7 @@ onMounted(async () => {
       api<{
         defaults: Options;
         real_enabled: boolean;
+        upstream_source: string;
         environment: string;
         storage: string;
       }>("/config"),
@@ -285,6 +280,7 @@ onMounted(async () => {
     systems.value = catalog;
     options.value = settings.defaults;
     realEnabled.value = settings.real_enabled;
+    upstreamSource.value = settings.upstream_source;
     environment.value = settings.environment;
     storage.value = settings.storage;
     initialized.value = true;
@@ -355,6 +351,9 @@ onBeforeUnmount(() => {
           ×
         </button>
       </div>
+      <div v-if="upstreamSource === 'sample'" class="notice" role="status">
+        当前连接示例接口，推荐规格和历史曲线仅供流程联调。
+      </div>
       <BatchSummary
         v-if="batch"
         :batch="batch"
@@ -404,8 +403,8 @@ onBeforeUnmount(() => {
       <footer class="page-footer">
         <span>系统 → 组件 → 集群</span
         ><small>{{
-          storage === "sqlite-demo"
-            ? "本地模拟存储 · SQLite"
+          storage === "sqlite"
+            ? "本地存储 · SQLite"
             : "持久化存储 · MySQL"
         }}</small>
       </footer>
@@ -413,7 +412,6 @@ onBeforeUnmount(() => {
     <SystemPicker
       v-if="pickerOpen"
       v-model:selected="selected"
-      v-model:mode="mode"
       :systems="systems"
       :activity="activity"
       :activity-ready="activityReady"
@@ -427,7 +425,6 @@ onBeforeUnmount(() => {
     <ConfigDialog
       v-if="configOpen"
       v-model="options"
-      :mode="mode"
       @close="configOpen = false"
     />
     <DetailDrawer

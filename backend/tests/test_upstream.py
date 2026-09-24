@@ -2,9 +2,11 @@ import asyncio
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from app import config, upstream
 from app.parsing import parse_capacity, parse_profile
+from mock_upstreams.apps import capacity_app, profile_app
 
 
 def call_with_transport(monkeypatch, handler, kind="capacity"):
@@ -83,28 +85,62 @@ def test_total_timeout(monkeypatch):
     assert caught.value.retryable
 
 
-def test_mock_responses_follow_current_samples():
-    profile = upstream.mock_response(
-        {"kind": "profile", "options": {"scenario": "success"}, "system_name": "测试系统"}
+def test_example_upstream_contract_and_validation():
+    profile_client = TestClient(profile_app)
+    capacity_client = TestClient(capacity_app)
+    profile_response = profile_client.post("/osenv/metadata/profile", json={"systemId": "OQSS"})
+    assert profile_response.status_code == 200
+    profile = profile_response.json()
+    assert profile["基础信息"]["系统名"] == "T外购综合服务系统"
+    jobs = parse_profile(profile)
+    job = next(item for item in jobs if item["status"] == "queued")
+    response = capacity_client.post(
+        "/osenv/cap/daily",
+        json={"systemId": "OQSS", "module": job["module"], "clusterName": job["cluster"]},
     )
-    assert profile["基础信息"]["系统名"] == "测试系统"
-    assert any(job["status"] == "queued" for job in parse_profile(profile))
-
-    nodes = [{"ip": "1", "hostname": "host-a", "idc": "A"}]
-    work = {
-        "kind": "capacity",
-        "options": {"scenario": "success"},
-        "module": "ES",
-        "nodes": nodes,
-        "collection_round": 0,
-    }
-    body = upstream.mock_response(work)
-    assert list(body["data"]) == ["ES"]
-    assert body["data"]["ES"][0]["本地集群信息"] == nodes
-    assert parse_capacity(body, "ES")[0] == "success"
+    assert response.status_code == 200
+    body = response.json()
+    assert list(body["data"]) == [job["module"]]
+    assert body["data"][job["module"]][0]["本地集群信息"] == job["nodes"]
+    assert parse_capacity(body, job["module"])[0] == "success"
     assert (
-        parse_capacity(
-            upstream.mock_response({**work, "options": {"scenario": "incomplete"}}), "ES"
-        )[0]
-        == "incomplete"
+        profile_client.post("/osenv/metadata/profile", json={"systemId": "unknown"}).status_code
+        == 404
     )
+    assert (
+        capacity_client.post(
+            "/osenv/cap/daily",
+            json={"systemId": "OQSS", "module": job["module"], "clusterName": "unknown"},
+        ).status_code
+        == 404
+    )
+
+
+def test_worker_http_adapter_reaches_example_services(monkeypatch):
+    client_type = httpx.AsyncClient
+    monkeypatch.setattr(config, "PROFILE_URL", "http://test.local/osenv/metadata/profile")
+    monkeypatch.setattr(config, "CAPACITY_URL", "http://test.local/osenv/cap/daily")
+    work = {
+        "kind": "profile",
+        "system_id": "OQSS",
+        "module": None,
+        "cluster": None,
+        "options": {"profile_timeout": 5, "capacity_timeout": 5},
+    }
+    monkeypatch.setattr(
+        upstream.httpx,
+        "AsyncClient",
+        lambda **kwargs: client_type(transport=httpx.ASGITransport(app=profile_app), **kwargs),
+    )
+    status, profile = asyncio.run(upstream.fetch(work))
+    assert status == 200
+    job = next(item for item in parse_profile(profile) if item["status"] == "queued")
+    monkeypatch.setattr(
+        upstream.httpx,
+        "AsyncClient",
+        lambda **kwargs: client_type(transport=httpx.ASGITransport(app=capacity_app), **kwargs),
+    )
+    work.update(kind="capacity", module=job["module"], cluster=job["cluster"])
+    status, body = asyncio.run(upstream.fetch(work))
+    assert status == 200
+    assert parse_capacity(body, job["module"])[0] == "success"

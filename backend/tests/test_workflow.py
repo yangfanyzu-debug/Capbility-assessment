@@ -1,13 +1,15 @@
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import db, service, worker
 from app.config import CreateBatch, Options
-from app.db import Job, Log
+from app.db import Job, Log, Run
 from app.main import app
-from app.upstream import UpstreamError, mock_response
+from app.upstream import UpstreamError
+from mock_upstreams.apps import capacity_app, profile_app
 
 PROFILE = {
     "组件拓扑": {"ES": {"cluster": [{"ip": "1", "idc": "A"}, {"ip": "2", "idc": "B"}]}},
@@ -89,13 +91,24 @@ def test_success_stops_retry_and_cross_idc_requests_once(database):
     assert log["response_bytes"] > 0 and log["response_truncated"] is False
 
 
-def test_current_mock_samples_flow_into_recommendation_and_curves(database):
+def test_example_http_responses_flow_into_recommendation_and_curves(database):
     batch = create()
     profile = worker.claim()
-    worker.finish(profile, body=mock_response(profile), status=200)
+    profile_response = TestClient(profile_app).post(
+        "/osenv/metadata/profile", json={"systemId": profile["system_id"]}
+    )
+    worker.finish(profile, body=profile_response.json(), status=profile_response.status_code)
     capacity = worker.claim()
     assert capacity and capacity["kind"] == "capacity"
-    worker.finish(capacity, body=mock_response(capacity), status=200)
+    capacity_response = TestClient(capacity_app).post(
+        "/osenv/cap/daily",
+        json={
+            "systemId": capacity["system_id"],
+            "module": capacity["module"],
+            "clusterName": capacity["cluster"],
+        },
+    )
+    worker.finish(capacity, body=capacity_response.json(), status=capacity_response.status_code)
     rows = service.detail(capacity["id"])["rows"]
     assert rows and all(row["recommendation"]["CPU"] == "2c" for row in rows)
     assert any(chart["valid_count"] > 0 for chart in service.detail(capacity["id"])["charts"])
@@ -205,17 +218,21 @@ def test_export_filter_and_formula_safety(database):
     response = client.get(f"/api/batches/{batch}/export?q=danger")
     assert response.status_code == 200
     assert "'=danger" in response.text and "other" not in response.text
-    assert "mock" in response.text
+    assert "real" in response.text
     assert client.get(f"/api/batches/{batch}?page=0").status_code == 422
 
 
-def test_real_mode_disabled_and_unknown_system(database):
+def test_real_mode_disabled_and_unknown_system(database, monkeypatch):
+    from app import config
+
     client = TestClient(app)
     assert client.post("/api/batches", json={"system_ids": ["bad"]}).status_code == 409
     assert (
-        client.post("/api/batches", json={"system_ids": ["OQSS"], "mode": "real"}).status_code
-        == 409
+        client.post("/api/batches", json={"system_ids": ["OQSS"], "mode": "mock"}).status_code
+        == 422
     )
+    monkeypatch.setattr(config, "REAL_ENABLED", False)
+    assert client.post("/api/batches", json={"system_ids": ["OQSS"]}).status_code == 409
 
 
 def test_retry_profile_failure_can_discover_clusters(database):
@@ -240,6 +257,30 @@ def test_empty_topology_and_skipped_modules(database):
     assert data["runs"][0]["status"] == "empty" and data["counts"]["skipped"] == 2
 
 
+def test_historical_mock_job_cannot_retry_or_block_http_jobs(database):
+    with db.transaction() as session:
+        old = Run(
+            system_id="AQYY",
+            system_name="历史模拟系统",
+            mode="mock",
+            environment="local",
+            active_key=service.active_key("AQYY", "mock"),
+            options=Options().model_dump(),
+            status="running",
+        )
+        session.add(old)
+        session.flush()
+        session.add(
+            Job(run_id=old.id, kind="profile", status="running", lease_until=db.now() + 100)
+        )
+        old_id = old.id
+    with pytest.raises(ValueError, match="历史模拟"):
+        service.retry_run(old_id)
+    create(Options(profile_concurrency=1))
+    work = worker.claim()
+    assert work and work["mode"] == "real" and work["system_id"] == "OQSS"
+
+
 def test_topology_failure_not_retried_as_capacity(database):
     batch = create()
     worker.finish(
@@ -248,8 +289,6 @@ def test_topology_failure_not_retried_as_capacity(database):
         status=200,
     )
     run_id = service.batch_data(batch)["runs"][0]["id"]
-    import pytest
-
     with pytest.raises(ValueError, match="拓扑"):
         service.retry_run(run_id)
     assert worker.claim() is None

@@ -14,7 +14,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ start: []; close: [] }>();
 const selected = defineModel<string[]>("selected", { required: true });
-const mode = defineModel<string>("mode", { required: true });
 const systemSearch = ref("");
 const sector = ref("");
 const recentOnly = ref(false);
@@ -141,13 +140,7 @@ function selectVisible() {
       </section>
       <footer class="picker-footer">
         <div>
-          <select v-model="mode" aria-label="数据模式">
-            <option value="mock">模拟测试</option>
-            <option value="real" :disabled="!realEnabled">
-              真实接口{{ realEnabled ? "" : "（未配置）" }}
-            </option></select
-          ><span
-            >采集重试 {{ options.collection_retries }} 次 · 间隔
+          <span>{{ realEnabled ? "接口评估" : "接口未配置" }} · 采集重试 {{ options.collection_retries }} 次 · 间隔
             {{ duration(options.collection_interval) }}</span
           >
         </div>
@@ -155,7 +148,7 @@ function selectVisible() {
           <button @click="emit('close')">取消</button
           ><button
             class="primary"
-            :disabled="!selected.length || submitting || !initialized"
+            :disabled="!selected.length || submitting || !initialized || !realEnabled"
             @click="emit('start')"
           >
             {{

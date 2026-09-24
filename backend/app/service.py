@@ -19,6 +19,8 @@ def active_key(system_id, mode):
     namespace = (
         f"{config.ENVIRONMENT}|{mode}|{config.PROFILE_URL}|{config.CAPACITY_URL}|{system_id}"
     )
+    if config.UPSTREAM_SOURCE != "production":
+        namespace += f"|{config.UPSTREAM_SOURCE}"
     return hashlib.sha256(namespace.encode()).hexdigest()
 
 
@@ -27,21 +29,16 @@ def create_batch(request):
     ids = list(dict.fromkeys(request.system_ids))
     if any(i not in catalog for i in ids):
         raise ValueError("包含未知系统 ID")
-    if request.mode == "real" and not (
-        config.REAL_ENABLED
-        and config.DATABASE_URL.startswith("mysql")
-        and config.PROFILE_URL
-        and config.CAPACITY_URL
-    ):
-        raise ValueError("真实模式需要 MySQL、两个接口地址及 ENABLE_REAL_MODE=true")
+    if not config.upstream_ready():
+        raise ValueError("接口评估需要两个接口地址及 ENABLE_REAL_MODE=true；非本地环境还需要 MySQL")
     reused = []
     run_ids = []
     with db.transaction() as session:
-        batch = Batch(mode=request.mode)
+        batch = Batch(mode="real")
         session.add(batch)
         session.flush()
         for sid in ids:
-            key = active_key(sid, request.mode)
+            key = active_key(sid, "real")
             run = session.scalar(select(Run).where(Run.active_key == key))
             if run:
                 reused.append(sid)
@@ -49,10 +46,14 @@ def create_batch(request):
                 run = Run(
                     system_id=sid,
                     system_name=catalog[sid]["系统名称"],
-                    mode=request.mode,
+                    mode="real",
                     environment=config.ENVIRONMENT,
                     active_key=key,
-                    options={**request.options.model_dump(), "_source_key": key},
+                    options={
+                        **request.options.model_dump(),
+                        "_source_key": key,
+                        "_upstream_source": config.UPSTREAM_SOURCE,
+                    },
                 )
                 session.add(run)
                 session.flush()
@@ -69,11 +70,13 @@ def retry_run(run_id):
             raise LookupError("系统评估不存在")
         if old.environment != config.ENVIRONMENT:
             raise ValueError("不能跨环境重试")
+        if old.mode != "real":
+            raise ValueError("历史模拟任务仅可查看，请重新发起接口评估")
         key = active_key(old.system_id, old.mode)
         if old.options.get("_source_key", key) != key:
             raise ValueError("接口配置已变化，请重新完整评估")
-        if old.mode == "real" and not config.REAL_ENABLED:
-            raise ValueError("真实接口模式未启用")
+        if not config.upstream_ready():
+            raise ValueError("接口评估未启用")
         if session.scalar(select(Run).where(Run.active_key == key)):
             raise ValueError("该系统已有活跃评估，请查看现有任务")
         jobs = list(session.scalars(select(Job).where(Job.run_id == old.id)))
@@ -172,6 +175,7 @@ def _task_summary(run, jobs, updated=None):
         "system_id": run.system_id,
         "system_name": run.system_name,
         "mode": run.mode,
+        "source": run.options.get("_upstream_source", "legacy"),
         "status": run.status,
         "note": run.note,
         "created": run.created,
@@ -387,6 +391,7 @@ def job_rows(job, run):
             "next_at": job.next_at if job.status in ("collecting", "retry_wait") else None,
             "evaluated_at": job.evaluated_at,
             "mode": run.mode,
+            "source": run.options.get("_upstream_source", "legacy"),
             "last_dates": last_dates,
             "origin_job_id": job.origin_job_id,
         }
@@ -462,6 +467,7 @@ def batch_data(batch_id, q="", status="", module="", idc="", system_id=""):
                     "id": r.id,
                     "system_id": r.system_id,
                     "system_name": r.system_name,
+                    "source": r.options.get("_upstream_source", "legacy"),
                     "status": r.status,
                     "note": r.note,
                     "parent_id": r.parent_id,

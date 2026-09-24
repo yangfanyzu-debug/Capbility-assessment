@@ -94,7 +94,7 @@ watch([search, outcome], () => {
             {{ item.profile_failures }}</small
           ></span
         ><span
-          >{{ item.mode === "mock" ? "模拟" : "真实" }} ·
+          >{{ item.mode === "mock" ? "历史模拟" : "接口" }} ·
           {{ outcomeLabel(item.outcome) }} →</span
         >
       </button>

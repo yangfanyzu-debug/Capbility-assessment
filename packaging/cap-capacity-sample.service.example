@@ -1,0 +1,13 @@
+[Unit]
+Description=Capacity assessment capacity example upstream
+After=network.target
+
+[Service]
+Type=simple
+User=capacity
+WorkingDirectory=/opt/capacity-assessment
+ExecStart=/opt/capacity-assessment/.venv/bin/python -m uvicorn mock_upstreams.apps:capacity_app --host 127.0.0.1 --port 9960
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

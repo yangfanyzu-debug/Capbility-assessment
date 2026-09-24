@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import type { Options } from "../types";
 const emit = defineEmits<{ close: [] }>();
 const options = defineModel<Options>({ required: true });
-defineProps<{ mode: string }>();
 const draft = ref<Options>({ ...options.value });
 const unit = ref(options.value.collection_interval % 60 === 0 ? 60 : 1);
 const interval = computed({
@@ -18,7 +17,7 @@ function apply() {
 }
 
 const configFields: {
-  key: Exclude<keyof Options, "scenario">;
+  key: keyof Options;
   label: string;
   min: number;
   max: number;
@@ -26,7 +25,7 @@ const configFields: {
   {
     key: "collection_interval",
     label: "采集重试间隔（秒）",
-    min: 1,
+    min: 60,
     max: 86400,
   },
   {
@@ -69,7 +68,7 @@ const configFields: {
         <button @click="emit('close')">关闭 ×</button>
       </header>
       <p class="notice">
-        配置随新评估保存。运行中的系统复用原配置；模拟测试可使用秒级间隔。
+        配置随新评估保存。运行中的系统复用原配置；采集间隔至少 60 秒。
       </p>
       <form @submit.prevent="apply">
         <div class="config-grid">
@@ -80,7 +79,7 @@ const configFields: {
                 v-model.number="interval"
                 type="number"
                 required
-                :min="mode === 'real' ? 60 / unit : 1"
+                :min="60 / unit"
                 :max="86400 / unit"
                 step="1"
                 aria-label="采集重试间隔"
@@ -118,18 +117,6 @@ const configFields: {
             /></label>
           </div>
         </details>
-        <label v-if="mode === 'mock'" class="scenario-label"
-          >模拟场景<select v-model="draft.scenario">
-            <option value="success">正常成功</option>
-            <option value="mixed">混合：成功、采集中、503、规格缺失</option>
-            <option value="collecting">两轮采集后成功</option>
-            <option value="exhausted">持续采集中</option>
-            <option value="timeout">容量超时</option>
-            <option value="profile_error">画像结构异常</option>
-            <option value="malformed">容量结构异常</option>
-            <option value="incomplete">推荐磁盘缺失</option>
-          </select></label
-        >
         <p class="muted">
           技术重试间隔按基础间隔 ×
           次数递增；技术重试独立计数，实际请求可能超过六次。

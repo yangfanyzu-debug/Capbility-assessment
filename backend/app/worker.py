@@ -19,6 +19,8 @@ def recover(session, timestamp):
     )
     for job in expired:
         run = session.get(Run, job.run_id)
+        if run.mode != "real" or not config.upstream_ready():
+            continue
         if run.environment != config.ENVIRONMENT or run.options.get(
             "_source_key", active_key(run.system_id, run.mode)
         ) != active_key(run.system_id, run.mode):
@@ -49,7 +51,16 @@ def claim(timestamp=None):
     timestamp = db.now() if timestamp is None else timestamp
     with db.transaction() as session:
         recover(session, timestamp)
-        running = list(session.scalars(select(Job).where(Job.status == "running")))
+        running = [
+            job
+            for job in session.scalars(select(Job).where(Job.status == "running"))
+            if (
+                (run := session.get(Run, job.run_id)).mode == "real"
+                and run.environment == config.ENVIRONMENT
+                and run.options.get("_source_key", active_key(run.system_id, run.mode))
+                == active_key(run.system_id, run.mode)
+            )
+        ]
         candidates = session.scalars(
             select(Job)
             .join(Run, Run.id == Job.run_id)
@@ -66,7 +77,7 @@ def claim(timestamp=None):
                 run.system_id, run.mode
             ):
                 continue
-            if run.mode == "real" and not config.REAL_ENABLED:
+            if run.mode != "real" or not config.upstream_ready():
                 continue
             same_kind = [j for j in running if j.kind == job.kind]
             limits = [run.options[job.kind + "_concurrency"]]

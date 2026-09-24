@@ -54,6 +54,9 @@ def main():
     }
     for path in (ROOT / "backend/app").glob("*.py"):
         files[f"backend/app/{path.name}"] = path
+    for path in (ROOT / "mock_upstreams").glob("*.py"):
+        files[f"mock_upstreams/{path.name}"] = path
+    files["mock_upstreams/README.md"] = ROOT / "mock_upstreams/README.md"
     for path in (ROOT / "frontend/dist").rglob("*"):
         if path.is_file():
             files[f"frontend/dist/{path.relative_to(ROOT / 'frontend/dist').as_posix()}"] = path

@@ -16,10 +16,10 @@ def test_summary_outcomes():
 
 def test_activity_and_history(database):
     batch = service.create_batch(CreateBatch(system_ids=["OQSS"]))["id"]
-    assert overview.activity("mock", service.active_key)["OQSS"]["active"]
-    assert overview.activity("real", service.active_key) == {}
+    assert overview.activity("real", service.active_key)["OQSS"]["active"]
+    assert overview.activity("mock", service.active_key) == {}
     worker.finish(worker.claim(), body={}, status=200)
-    assert not overview.activity("mock", service.active_key)["OQSS"]["active"]
+    assert not overview.activity("real", service.active_key)["OQSS"]["active"]
     found = overview.history(1, 15, q="oqss", outcome="failed")
     assert found["total"] == 1 and found["items"][0]["id"] == batch
     assert found["items"][0]["profile_failures"] == 1

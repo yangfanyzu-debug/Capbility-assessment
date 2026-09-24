@@ -46,6 +46,7 @@ const page = defineModel<number>("page", { required: true });
           <span class="system-mark">{{ task.system_id.slice(0, 2) }}</span>
           <span
             ><b>{{ task.system_name }}</b
+            ><small v-if="task.source === 'sample'">示例接口数据</small
             ><small
               >{{ task.system_id }} · {{ time(task.created) }}</small
             ></span

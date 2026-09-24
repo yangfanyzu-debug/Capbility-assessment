@@ -1,5 +1,4 @@
 import asyncio
-import copy
 import json
 import math
 from datetime import datetime, timezone
@@ -74,49 +73,7 @@ async def read_bounded(response):
     return content
 
 
-def mock_response(work):
-    """从示例生成与当前请求系统、组件和节点相匹配的模拟响应。"""
-    scenario = work["options"]["scenario"]
-    if work["kind"] == "profile":
-        if scenario == "profile_error":
-            return {}
-        profile = json.loads(
-            (config.ROOT / "osenv-metadata-profile-response.sample.json").read_text()
-        )
-        profile["基础信息"]["系统名"] = work["system_name"]
-        return profile
-    if scenario == "timeout":
-        raise UpstreamError(
-            "模拟请求超时", retryable=True, error_stage="read", error_type="Timeout"
-        )
-    if scenario == "malformed":
-        return ["模拟错误结构"]
-    if scenario == "exhausted" or (scenario == "collecting" and work["collection_round"] < 2):
-        return {"code": "0001", "msg": "模拟数据采集中"}
-    if scenario == "mixed":
-        if work["module"] == "ES" and work["collection_round"] < 1:
-            return {"code": "0001", "msg": "模拟数据采集中"}
-        if work["module"] == "MYSQL":
-            raise UpstreamError(
-                "模拟上游 503",
-                status=503,
-                retryable=True,
-                error_stage="http",
-                error_type="HTTPError",
-            )
-    body = json.loads((config.ROOT / "osenv-cap-daily-response.sample.json").read_text())
-    result = copy.deepcopy(next(iter(body["data"].values()))[0])
-    result["本地集群信息"] = copy.deepcopy(work["nodes"])
-    if scenario == "incomplete" or (scenario == "mixed" and work["module"] == "KAFKA"):
-        result["推荐规格"].pop("磁盘", None)
-    body["data"] = {work["module"]: [result]}
-    return body
-
-
 async def fetch(work):
-    if work["mode"] == "mock":
-        await asyncio.sleep(0.12)
-        return 200, mock_response(work)
     url = config.PROFILE_URL if work["kind"] == "profile" else config.CAPACITY_URL
     payload = request_payload(work)
     timeout = work["options"][work["kind"] + "_timeout"]

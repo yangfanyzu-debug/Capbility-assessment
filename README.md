@@ -1,6 +1,6 @@
 # 容量治理工作台 / Capacity Desk
 
-工作台统一使用 Vue 3 + TypeScript，包含“系统总览”“存量治理”和“增量管控”菜单。“容量评估”使用 Python 3.11 + FastAPI API、独立 Worker、SQLAlchemy + MySQL 持久化；其他菜单保留原治理页面的示例数据和演示交互，不读取容量评估后端。提供本地 SQLite **模拟模式**，用于未连接内网时验证容量评估完整流程。
+工作台统一使用 Vue 3 + TypeScript，包含“系统总览”“存量治理”和“增量管控”菜单。“容量评估”使用 Python 3.11 + FastAPI API、独立 Worker、SQLAlchemy + MySQL 持久化；其他菜单保留原治理页面的示例数据和演示交互，不读取容量评估后端。本地开发用 SQLite 存储任务，由两个独立的 FastAPI 示例接口提供上游 HTTP 响应。
 
 前端只有 Vite 标准挂载页 `frontend/index.html`；工作台菜单分别实现为 `frontend/src/governance/` 下的 Vue 组件，容量评估为 `AssessmentView.vue`，不再使用独立静态 HTML 页面或 iframe。演示菜单中的治理流程、资源申请仿真、规则目录和本地工作记录均不会创建真实工单或执行生产变更。
 
@@ -17,29 +17,53 @@ npm --prefix frontend ci
 PYTHONPATH=backend .venv/bin/python -m app.init_db
 ```
 
-打开三个终端，在仓库根目录分别运行：
+推荐运行 `./scripts/dev.sh`，一次启动评估 API、Worker、两个示例接口和前端。默认前端 5174、API 8100、画像接口 9212、容量接口 9960；已占用端口不会被清理。首次启动前仍须安装依赖并初始化数据库。
+
+若分别启动，在仓库根目录设置以下环境变量，并打开五个终端：
+
+```bash
+export APP_ENVIRONMENT=local
+export ENABLE_REAL_MODE=true
+export UPSTREAM_SOURCE=sample
+export PROFILE_URL='http://127.0.0.1:9212/osenv/metadata/profile'
+export CAPACITY_URL='http://127.0.0.1:9960/osenv/cap/daily'
+```
+
+评估 API：
 
 ```bash
 PYTHONPATH=backend .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8100
 ```
 
+画像示例接口：
+
+```bash
+.venv/bin/python -m uvicorn mock_upstreams.apps:profile_app --host 127.0.0.1 --port 9212
+```
+
+容量示例接口：
+
+```bash
+.venv/bin/python -m uvicorn mock_upstreams.apps:capacity_app --host 127.0.0.1 --port 9960
+```
+
+Worker：
+
 ```bash
 PYTHONPATH=backend .venv/bin/python -m app.worker
 ```
+
+前端：
 
 ```bash
 npm --prefix frontend run dev -- --port 5174 --strictPort
 ```
 
-访问 `http://127.0.0.1:5174` 进入治理工作台，在“增量管控 / 容量评估”使用评估功能。菜单状态保存在 URL 的 hash 中，可直接访问 `http://127.0.0.1:5174/#assessment`。API 文档位于 `http://127.0.0.1:8100/docs`。默认数据库 `demo.db` 不进入 Git。没有 Worker 时只能查看数据，任务不会执行；三个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
+访问 `http://127.0.0.1:5174/#assessment`。API 文档位于 `http://127.0.0.1:8100/docs`；示例接口文档分别位于 9212、9960 端口的 `/docs`。默认数据库 `demo.db` 不进入 Git。没有 Worker 时只能查看数据，任务不会执行。五个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
 
-也可执行 `./scripts/dev.sh` 启动三项服务；默认前端 5174、API 8100，已占用端口不会被清理。首次启动前仍须安装依赖并初始化数据库。
+## 示例接口
 
-## 模拟测试
-
-页面“评估配置”中可选择：正常成功、两轮采集后成功、持续采集、超时、画像结构异常、容量结构异常、推荐磁盘缺失，以及混合场景。将采集间隔设为 2 秒、技术重试基础间隔设为 1 秒可快速观察流程；默认仍为 600 秒与 30 秒。
-
-示例 JSON 只用于模拟。模拟接口会使用所选系统名称、拓扑机器清单，推荐和曲线仍来自示例，因此所有结果必须按模拟数据理解。
+`mock_upstreams/` 中的两个 FastAPI 服务使用当前 JSON 示例响应，与正式接口采用相同的请求路径和字段。示例数据会随请求中的系统名称、组件、集群调整，但拓扑、推荐规格和曲线仍来自示例，页面会提示其仅供联调。详见 [mock_upstreams/README.md](mock_upstreams/README.md)。页面不再提供模拟模式或场景选项；评估 Worker 始终通过 HTTP 调用配置的接口。
 
 重新选择 A：正在运行则关联旧执行，已结束则新建评估。历史任务只读。补充重试保留旧记录；不能直接重试的拓扑结构错误需重新完整评估。配置变化不会重置正在运行任务的预算。
 
@@ -53,10 +77,11 @@ export APP_ENVIRONMENT='intranet'
 export PROFILE_URL='http://INTRANET_HOST:9212/osenv/metadata/profile'
 export CAPACITY_URL='http://INTRANET_HOST:9960/osenv/cap/daily'
 export ENABLE_REAL_MODE='true'
+export UPSTREAM_SOURCE='production'
 PYTHONPATH=backend .venv/bin/python -m app.init_db
 ```
 
-密码的 URL 特殊字符需编码。实际配置不要提交进 Git。真实模式要求 MySQL、两个上游 URL 和显式启用开关。MySQL 应使用 InnoDB；调度通过短事务互斥与唯一键实现，不依赖 MySQL 8 的 SKIP LOCKED。
+密码的 URL 特殊字符需编码。实际配置不要提交进 Git。内网环境要求 MySQL、两个上游 URL 和显式启用开关；本地开发可使用 SQLite。`UPSTREAM_SOURCE=sample` 会在页面显示示例数据提示。MySQL 应使用 InnoDB；调度通过短事务互斥与唯一键实现，不依赖 MySQL 8 的 SKIP LOCKED。
 
 `app.init_db` 会创建本应用的新表，并为旧版 `request_logs` 补充请求参数、响应摘要、响应大小、截断标识和错误分类字段；MySQL 已存在的响应摘要 `TEXT` 会幂等扩容为 `MEDIUMTEXT`，以容纳 64 KiB 摘要。迁移不删除或改写已有数据。首次部署前仍需备份数据库，并验证目标 MySQL 版本及网络可达性；本地 SQLite 验证不能替代 MySQL 联调。
 
@@ -86,7 +111,7 @@ PYTHONPATH=backend .venv/bin/python -m app.init_db
 - 接口地址变化后，旧来源任务不会被新来源 Worker 执行；保留旧配置恢复或创建新评估。
 - 磁盘原字段 `Filesystem space available` 按用户确认解释为“磁盘已用空间每日峰值（GB）”；曲线归属请求集群。CPU、内存原值展示，尺度与聚合口径待确认。
 - 当前磁盘总容量没有来源；推荐规格单机/集群口径未明，暂不计算节省率或剩余容量。
-- 图表读取快照，不请求上游；缺点断线。时间范围以快照最后日期为基准。模拟与真实结果不互相复用。
+- 图表读取快照，不请求上游；缺点断线。时间范围以快照最后日期为基准。历史模拟任务保留只读，不能补充重试。
 - 导出覆盖当前筛选全部结果，附来源与日期；系统画像失败可从独立系统状态清单导出。
 - 响应限制 10 MiB；每次请求的响应摘要最多持久化 64 KiB，并记录原始字节数与截断标识。完整成功结果保存在结果快照，不打印在控制台。
 
@@ -103,13 +128,14 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-后端测试使用独立临时数据库，不接触真实接口或 `demo.db`。MySQL 实机联调和内网接口验证需在目标环境完成。
+后端测试使用独立临时数据库和本地 ASGI 示例接口，不接触生产接口或 `demo.db`。MySQL 实机联调和内网接口验证需由用户在目标环境完成。
 
 ## 目录
 
 ```text
 backend/app/       配置、模型、适配、编排、API、Worker
 backend/tests/     异常、重试、并发复用、恢复与导出测试
+mock_upstreams/     两个 FastAPI 上游示例接口
 frontend/src/      Vue 页面、独立组件、曲线辅助函数
 frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 scripts/           本地运行工具
