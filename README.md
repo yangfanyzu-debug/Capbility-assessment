@@ -1,6 +1,6 @@
 # 容量治理工作台 / Capacity Desk
 
-工作台统一使用 Vue 3 + TypeScript，包含“系统总览”“存量治理”和“增量管控”菜单。“容量评估”使用 Python 3.11 + FastAPI API、独立 Worker、SQLAlchemy + MySQL 持久化；其他菜单保留原治理页面的示例数据和演示交互，不读取容量评估后端。本地开发用 SQLite 存储任务，由两个独立的 FastAPI 示例接口提供上游 HTTP 响应。
+工作台统一使用 Vue 3 + TypeScript，包含“系统总览”“存量治理”和“增量管控”菜单。“容量评估”使用 Python 3.11 + FastAPI API、独立 Worker、SQLAlchemy + MySQL 持久化；其他菜单保留原治理页面的示例数据和演示交互，不读取容量评估后端。本地开发也需要 MySQL；两个独立的 FastAPI 示例接口提供上游 HTTP 响应。
 
 前端只有 Vite 标准挂载页 `frontend/index.html`；工作台菜单分别实现为 `frontend/src/governance/` 下的 Vue 组件，容量评估为 `AssessmentView.vue`，不再使用独立静态 HTML 页面或 iframe。演示菜单中的治理流程、资源申请仿真、规则目录和本地工作记录均不会创建真实工单或执行生产变更。
 
@@ -8,21 +8,21 @@
 
 ## 本地运行
 
-需要 Python 3.11、Node.js 22.12+ 或 24。第一次安装：
+需要 Python 3.11、Node.js 22.12+ 或 24，以及独立可写的 MySQL 开发库。第一次安装：
 
 ```bash
 python3.11 -m venv .venv
 .venv/bin/pip install -r backend/requirements.lock
 npm --prefix frontend ci
-PYTHONPATH=backend .venv/bin/python -m app.init_db
 ```
 
-推荐运行 `./scripts/dev.sh`，一次启动评估 API、Worker、两个示例接口和前端。默认前端 5174、API 8100、画像接口 9212、容量接口 9960；已占用端口不会被清理。首次启动前仍须安装依赖并初始化数据库。
+先准备独立、可写的开发 MySQL 库，并设置 `DATABASE_URL`。只有在该开发库需要建表时才运行 `PYTHONPATH=backend .venv/bin/python -m app.init_db`；不要把自动化测试或初始化指向正式库。推荐运行 `./scripts/dev.sh`，一次启动评估 API、Worker、两个示例接口和前端。默认前端 5174、API 8100、画像接口 9212、容量接口 9960；已占用端口不会被清理。
 
 若分别启动，在仓库根目录设置以下环境变量，并打开五个终端：
 
 ```bash
 export APP_ENVIRONMENT=local
+export DATABASE_URL='mysql+pymysql://DEV_USER:URL_ENCODED_PASSWORD@DB_HOST:3306/capacity_assessment_dev?charset=utf8mb4'
 export ENABLE_REAL_MODE=true
 export UPSTREAM_SOURCE=sample
 export PROFILE_URL='http://127.0.0.1:9212/osenv/metadata/profile'
@@ -59,7 +59,7 @@ PYTHONPATH=backend .venv/bin/python -m app.worker
 npm --prefix frontend run dev -- --port 5174 --strictPort
 ```
 
-访问 `http://127.0.0.1:5174/#assessment`。API 文档位于 `http://127.0.0.1:8100/docs`；示例接口文档分别位于 9212、9960 端口的 `/docs`。默认数据库 `demo.db` 不进入 Git。没有 Worker 时只能查看数据，任务不会执行。五个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
+访问 `http://127.0.0.1:5174/#assessment`。API 文档位于 `http://127.0.0.1:8100/docs`；示例接口文档分别位于 9212、9960 端口的 `/docs`。没有 Worker 时只能查看数据，任务不会执行。五个进程独立运行，关闭浏览器不影响 Worker。用 Ctrl+C 停止各自终端，Worker 会等待已发起的请求完成。
 
 ## 示例接口
 
@@ -78,12 +78,11 @@ export PROFILE_URL='http://INTRANET_HOST:9212/osenv/metadata/profile'
 export CAPACITY_URL='http://INTRANET_HOST:9960/osenv/cap/daily'
 export ENABLE_REAL_MODE='true'
 export UPSTREAM_SOURCE='production'
-PYTHONPATH=backend .venv/bin/python -m app.init_db
 ```
 
-密码的 URL 特殊字符需编码。实际配置不要提交进 Git。内网环境要求 MySQL、两个上游 URL 和显式启用开关；本地开发可使用 SQLite。`UPSTREAM_SOURCE=sample` 会在页面显示示例数据提示。MySQL 应使用 InnoDB；调度通过短事务互斥与唯一键实现，不依赖 MySQL 8 的 SKIP LOCKED。
+密码的 URL 特殊字符需编码。实际配置不要提交进 Git。所有环境均要求 MySQL、两个上游 URL 和显式启用开关。`UPSTREAM_SOURCE=sample` 会在页面显示示例数据提示。MySQL 应使用 InnoDB；调度通过短事务互斥与唯一键实现，不依赖 MySQL 8 的 SKIP LOCKED。
 
-`app.init_db` 会创建本应用的新表，并为旧版 `request_logs` 补充请求参数、响应摘要、响应大小、截断标识和错误分类字段；MySQL 已存在的响应摘要 `TEXT` 会幂等扩容为 `MEDIUMTEXT`，以容纳 64 KiB 摘要。迁移不删除或改写已有数据。首次部署前仍需备份数据库，并验证目标 MySQL 版本及网络可达性；本地 SQLite 验证不能替代 MySQL 联调。
+`app.init_db` 会创建本应用的新表，并为旧版 `request_logs` 补充请求参数、响应摘要、响应大小、截断标识和错误分类字段；MySQL 已存在的响应摘要 `TEXT` 会幂等扩容为 `MEDIUMTEXT`，以容纳 64 KiB 摘要。迁移不删除或改写已有数据。首次部署前仍需备份数据库，并验证目标 MySQL 版本及网络可达性。
 
 部署采用 Nginx 静态资源 + `/capacity-assessment/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。页面引用 Google Fonts；完全隔离的内网会回退到系统字体，不影响评估功能。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
 
@@ -128,7 +127,7 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-后端测试使用独立临时数据库和本地 ASGI 示例接口，不接触生产接口或 `demo.db`。MySQL 实机联调和内网接口验证需由用户在目标环境完成。
+后端数据库测试只接受 `TEST_DATABASE_URL` 指定的独立 MySQL 测试服务（URL 的数据库名必须是 `capacity_assessment_test`），且需显式设置 `TEST_MYSQL_ALLOW_WRITES=yes`。测试会在该服务上创建并删除随机命名的临时库；未设置测试 URL 时跳过数据库用例，其余测试照常运行。测试不接触正式库。内网接口验证需由用户在目标环境完成。
 
 ## 目录
 

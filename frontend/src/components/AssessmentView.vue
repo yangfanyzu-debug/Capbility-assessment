@@ -36,7 +36,6 @@ const options = ref<Options>({
 const realEnabled = ref(false);
 const upstreamSource = ref("production");
 const environment = ref("local");
-const storage = ref("");
 const initialized = ref(false);
 const pickerOpen = ref(false);
 const configOpen = ref(false);
@@ -274,7 +273,6 @@ onMounted(async () => {
         real_enabled: boolean;
         upstream_source: string;
         environment: string;
-        storage: string;
       }>("/config"),
     ]);
     systems.value = catalog;
@@ -282,7 +280,6 @@ onMounted(async () => {
     realEnabled.value = settings.real_enabled;
     upstreamSource.value = settings.upstream_source;
     environment.value = settings.environment;
-    storage.value = settings.storage;
     initialized.value = true;
     await Promise.all([loadTasks(), refreshActivity()]);
   } catch (reason) {
@@ -402,11 +399,7 @@ onBeforeUnmount(() => {
       />
       <footer class="page-footer">
         <span>系统 → 组件 → 集群</span
-        ><small>{{
-          storage === "sqlite"
-            ? "本地存储 · SQLite"
-            : "持久化存储 · MySQL"
-        }}</small>
+        ><small>持久化存储 · MySQL</small>
       </footer>
     </main>
     <SystemPicker

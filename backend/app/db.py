@@ -10,11 +10,11 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
-    event,
     inspect,
     text,
 )
 from sqlalchemy.dialects.mysql import MEDIUMTEXT
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
@@ -105,9 +105,7 @@ class Log(Base):
     collection_round: Mapped[int] = mapped_column(Integer)
     token: Mapped[str] = mapped_column(String(32))
     request_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    response_excerpt: Mapped[str | None] = mapped_column(
-        Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True
-    )
+    response_excerpt: Mapped[str | None] = mapped_column(MEDIUMTEXT(), nullable=True)
     response_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     response_truncated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     error_stage: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -115,15 +113,12 @@ class Log(Base):
 
 
 def make_engine(url):
-    args = {"check_same_thread": False, "timeout": 30} if url.startswith("sqlite") else {}
-    engine = create_engine(url, pool_pre_ping=True, connect_args=args)
-    if url.startswith("sqlite"):
-
-        @event.listens_for(engine, "connect")
-        def configure(connection, _):
-            connection.execute("PRAGMA journal_mode=WAL")
-
-    return engine
+    if not url:
+        raise RuntimeError("请先设置 MySQL DATABASE_URL")
+    parsed = make_url(url)
+    if parsed.drivername != "mysql+pymysql":
+        raise ValueError("DATABASE_URL 仅支持 mysql+pymysql")
+    return create_engine(parsed, pool_pre_ping=True)
 
 
 engine = make_engine(DATABASE_URL)
@@ -142,10 +137,9 @@ def _upgrade_request_logs(target):
     """Additive migration for installations created before request evidence was stored."""
     columns = inspect(target).get_columns("request_logs")
     current = {column["name"] for column in columns}
-    mysql = target.dialect.name == "mysql"
     definitions = {
         "request_payload": "JSON NULL",
-        "response_excerpt": "MEDIUMTEXT NULL" if mysql else "TEXT NULL",
+        "response_excerpt": "MEDIUMTEXT NULL",
         "response_bytes": "INTEGER NULL",
         "response_truncated": "BOOLEAN NULL",
         "error_stage": "VARCHAR(40) NULL",
@@ -160,7 +154,7 @@ def _upgrade_request_logs(target):
         ),
         None,
     )
-    widen_excerpt = mysql and excerpt_type not in (None, "MEDIUMTEXT", "LONGTEXT")
+    widen_excerpt = excerpt_type not in (None, "MEDIUMTEXT", "LONGTEXT")
     if not missing and not widen_excerpt:
         return
     quote = target.dialect.identifier_preparer.quote

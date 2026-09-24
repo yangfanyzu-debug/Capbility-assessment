@@ -302,7 +302,7 @@ def test_changed_endpoint_cannot_execute_old_task(database, monkeypatch):
     assert worker.claim() is None
 
 
-def test_mysql_schema_compiles_without_sqlite_specific_types():
+def test_mysql_schema_compiles():
     from sqlalchemy.schema import CreateTable
     from sqlalchemy.dialects.mysql import dialect
 
@@ -311,6 +311,13 @@ def test_mysql_schema_compiles_without_sqlite_specific_types():
         assert "CREATE TABLE" in statement
         # 内网 MySQL 禁用外键，模型里不得再声明 ForeignKey
         assert "FOREIGN KEY" not in statement
+
+
+def test_database_engine_requires_mysql():
+    with pytest.raises(RuntimeError, match="MySQL"):
+        db.make_engine("")
+    with pytest.raises(ValueError, match=r"mysql\+pymysql"):
+        db.make_engine("postgresql://example:example@127.0.0.1/test")
 
 
 def test_mutex_acquired_before_consistent_read(database):
@@ -360,20 +367,23 @@ def test_mysql_response_excerpt_uses_mediumtext():
     assert "response_excerpt MEDIUMTEXT" in statement
 
 
-def test_additive_request_log_migration(tmp_path):
-    from sqlalchemy import create_engine, inspect, text
+def test_additive_request_log_migration(database):
+    from sqlalchemy import inspect, text
 
-    engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
-    with engine.begin() as connection:
+    Log.__table__.drop(database)
+    with database.begin() as connection:
         connection.execute(
             text(
-                "CREATE TABLE request_logs (id INTEGER PRIMARY KEY, job_id VARCHAR(32), "
+                "CREATE TABLE request_logs (id INTEGER PRIMARY KEY AUTO_INCREMENT, "
+                "job_id VARCHAR(32), response_excerpt TEXT NULL, "
                 "started DOUBLE, finished DOUBLE, http_status INTEGER, outcome VARCHAR(40), "
                 "message TEXT, attempt INTEGER, collection_round INTEGER, token VARCHAR(32))"
             )
         )
-    db.initialize(engine)
-    columns = {column["name"] for column in inspect(engine).get_columns("request_logs")}
+    db.initialize(database)
+    columns = {
+        column["name"]: column["type"] for column in inspect(database).get_columns("request_logs")
+    }
     assert {
         "request_payload",
         "response_excerpt",
@@ -381,4 +391,5 @@ def test_additive_request_log_migration(tmp_path):
         "response_truncated",
         "error_stage",
         "error_type",
-    } <= columns
+    } <= columns.keys()
+    assert columns["response_excerpt"].__class__.__name__.upper() == "MEDIUMTEXT"

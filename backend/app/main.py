@@ -36,7 +36,7 @@ def settings():
         "real_enabled": config.upstream_ready(),
         "upstream_source": config.UPSTREAM_SOURCE,
         "environment": config.ENVIRONMENT,
-        "storage": "mysql" if config.DATABASE_URL.startswith("mysql") else "sqlite",
+        "storage": "mysql",
     }
 
 

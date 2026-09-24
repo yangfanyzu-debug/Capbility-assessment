@@ -30,7 +30,7 @@ set +a
 PYTHONPATH=backend .venv/bin/python -m app.init_db
 ```
 
-环境文件示例不含 `export`，systemd 的 `EnvironmentFile` 也要求这一格式。内网环境必须配置 MySQL、两个上游 URL 和 `ENABLE_REAL_MODE=true`；SQLite 仅供本地开发。
+环境文件示例不含 `export`，systemd 的 `EnvironmentFile` 也要求这一格式。所有环境必须配置 MySQL、两个上游 URL 和 `ENABLE_REAL_MODE=true`。
 
 ## 3. 托管 API 和 Worker
 

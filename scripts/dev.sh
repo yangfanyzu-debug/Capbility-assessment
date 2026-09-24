@@ -8,6 +8,10 @@ export ENABLE_REAL_MODE=true
 export UPSTREAM_SOURCE=sample
 export PROFILE_URL=http://127.0.0.1:9212/osenv/metadata/profile
 export CAPACITY_URL=http://127.0.0.1:9960/osenv/cap/daily
+if [[ -z "${DATABASE_URL:-}" ]]; then
+  echo '请先设置 MySQL DATABASE_URL；本地开发也必须使用 MySQL。' >&2
+  exit 1
+fi
 if [[ ! -x .venv/bin/python || ! -d frontend/node_modules ]]; then
   echo '请先按 README 安装依赖并初始化数据库。' >&2
   exit 1

@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 ROOT = Path(__file__).resolve().parents[2]
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'demo.db'}")
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 PROFILE_URL = os.getenv("PROFILE_URL", "")
 CAPACITY_URL = os.getenv("CAPACITY_URL", "")
 ENVIRONMENT = os.getenv("APP_ENVIRONMENT", "local")
@@ -34,7 +34,7 @@ def upstream_ready():
         REAL_ENABLED
         and PROFILE_URL
         and CAPACITY_URL
-        and (DATABASE_URL.startswith("mysql") or ENVIRONMENT == "local")
+        and DATABASE_URL.startswith("mysql+pymysql://")
     )
 
 

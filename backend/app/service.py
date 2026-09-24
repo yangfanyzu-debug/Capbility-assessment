@@ -30,7 +30,7 @@ def create_batch(request):
     if any(i not in catalog for i in ids):
         raise ValueError("包含未知系统 ID")
     if not config.upstream_ready():
-        raise ValueError("接口评估需要两个接口地址及 ENABLE_REAL_MODE=true；非本地环境还需要 MySQL")
+        raise ValueError("接口评估需要 MySQL、两个接口地址及 ENABLE_REAL_MODE=true")
     reused = []
     run_ids = []
     with db.transaction() as session:
