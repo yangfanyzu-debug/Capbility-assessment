@@ -308,6 +308,7 @@ def test_mysql_schema_compiles():
 
     for table in db.Base.metadata.sorted_tables:
         statement = str(CreateTable(table).compile(dialect=dialect()))
+        assert table.name.startswith(db.TABLE_PREFIX)
         assert "CREATE TABLE" in statement
         # 内网 MySQL 禁用外键，模型里不得再声明 ForeignKey
         assert "FOREIGN KEY" not in statement
@@ -333,7 +334,7 @@ def test_mutex_acquired_before_consistent_read(database):
         create()
     finally:
         event.remove(database, "before_cursor_execute", before_execute)
-    assert statements[0].startswith("UPDATE scheduler_gate")
+    assert statements[0].startswith("UPDATE cap_scheduler_gate")
 
 
 def test_invalid_optional_reference_fields_do_not_break_details(database):
@@ -374,7 +375,7 @@ def test_additive_request_log_migration(database):
     with database.begin() as connection:
         connection.execute(
             text(
-                "CREATE TABLE request_logs (id INTEGER PRIMARY KEY AUTO_INCREMENT, "
+                "CREATE TABLE cap_request_logs (id INTEGER PRIMARY KEY AUTO_INCREMENT, "
                 "job_id VARCHAR(32), response_excerpt TEXT NULL, "
                 "started DOUBLE, finished DOUBLE, http_status INTEGER, outcome VARCHAR(40), "
                 "message TEXT, attempt INTEGER, collection_round INTEGER, token VARCHAR(32))"
@@ -382,7 +383,8 @@ def test_additive_request_log_migration(database):
         )
     db.initialize(database)
     columns = {
-        column["name"]: column["type"] for column in inspect(database).get_columns("request_logs")
+        column["name"]: column["type"]
+        for column in inspect(database).get_columns("cap_request_logs")
     }
     assert {
         "request_payload",

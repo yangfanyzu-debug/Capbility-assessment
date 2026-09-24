@@ -87,10 +87,10 @@ def test_system_tasks_filter_and_page_before_loading_jobs(database):
     finally:
         event.remove(database, "before_cursor_execute", capture)
     assert result["total"] == 2 and len(result["items"]) == 1
-    job_queries = [statement for statement in statements if "FROM jobs" in statement]
+    job_queries = [statement for statement in statements if "FROM cap_jobs" in statement]
     assert job_queries
     assert all(
-        "jobs.result" not in statement and "jobs.nodes" not in statement
+        "cap_jobs.result" not in statement and "cap_jobs.nodes" not in statement
         for statement in job_queries
     )
     assert service.tasks(q="基础安全")["items"][0]["system_id"] == "AQYY"

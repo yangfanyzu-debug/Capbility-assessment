@@ -19,6 +19,25 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DATABASE_URL
 
+TABLE_PREFIX = "cap_"
+LEGACY_TABLE_NAMES = (
+    "scheduler_gate",
+    "batches",
+    "system_runs",
+    "batch_runs",
+    "jobs",
+    "request_logs",
+)
+LEGACY_SIGNATURES = {
+    "scheduler_gate": {"id", "revision"},
+    "batches": {"id", "created", "mode"},
+    "system_runs": {"id", "system_id", "active_key", "profile"},
+    "batch_runs": {"batch_id", "run_id"},
+    "jobs": {"id", "run_id", "collection_round", "lease_until"},
+    "request_logs": {"id", "job_id", "collection_round", "token"},
+}
+LEGACY_ANCHORS = {"scheduler_gate", "system_runs", "request_logs"}
+
 
 def now():
     return datetime.now(timezone.utc).timestamp()
@@ -36,20 +55,20 @@ class Base(DeclarativeBase):
 # 引用完整性由应用层保证：父行先 flush 再写子行，且全仓库没有删除语句。
 # 引用列必须显式给出 String 长度，否则 MySQL 编译出无长度的 VARCHAR。
 class Gate(Base):
-    __tablename__ = "scheduler_gate"
+    __tablename__ = f"{TABLE_PREFIX}scheduler_gate"
     id: Mapped[int] = mapped_column(primary_key=True)
     revision: Mapped[int] = mapped_column(default=0)
 
 
 class Batch(Base):
-    __tablename__ = "batches"
+    __tablename__ = f"{TABLE_PREFIX}batches"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
     created: Mapped[float] = mapped_column(Double, default=now)
     mode: Mapped[str] = mapped_column(String(16))
 
 
 class Run(Base):
-    __tablename__ = "system_runs"
+    __tablename__ = f"{TABLE_PREFIX}system_runs"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
     system_id: Mapped[str] = mapped_column(String(100))
     system_name: Mapped[str] = mapped_column(String(255))
@@ -66,13 +85,13 @@ class Run(Base):
 
 
 class Link(Base):
-    __tablename__ = "batch_runs"
+    __tablename__ = f"{TABLE_PREFIX}batch_runs"
     batch_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     run_id: Mapped[str] = mapped_column(String(32), primary_key=True)
 
 
 class Job(Base):
-    __tablename__ = "jobs"
+    __tablename__ = f"{TABLE_PREFIX}jobs"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
     run_id: Mapped[str] = mapped_column(String(32), index=True)
     kind: Mapped[str] = mapped_column(String(20))
@@ -93,7 +112,7 @@ class Job(Base):
 
 
 class Log(Base):
-    __tablename__ = "request_logs"
+    __tablename__ = f"{TABLE_PREFIX}request_logs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[str] = mapped_column(String(32), index=True)
     started: Mapped[float] = mapped_column(Double)
@@ -126,6 +145,11 @@ Session = sessionmaker(engine, expire_on_commit=False)
 
 
 def initialize(target=engine):
+    legacy = find_legacy_tables(target)
+    if legacy:
+        raise RuntimeError(
+            f"检测到旧版容量评估表：{', '.join(legacy)}；请先备份并执行 python -m app.migrate_tables"
+        )
     Base.metadata.create_all(target)
     _upgrade_request_logs(target)
     with sessionmaker(target).begin() as session:
@@ -135,7 +159,7 @@ def initialize(target=engine):
 
 def _upgrade_request_logs(target):
     """Additive migration for installations created before request evidence was stored."""
-    columns = inspect(target).get_columns("request_logs")
+    columns = inspect(target).get_columns(Log.__tablename__)
     current = {column["name"] for column in columns}
     definitions = {
         "request_payload": "JSON NULL",
@@ -161,15 +185,28 @@ def _upgrade_request_logs(target):
     with target.begin() as connection:
         for name, ddl in missing:
             connection.execute(
-                text(f"ALTER TABLE {quote('request_logs')} ADD COLUMN {quote(name)} {ddl}")
+                text(f"ALTER TABLE {quote(Log.__tablename__)} ADD COLUMN {quote(name)} {ddl}")
             )
         if widen_excerpt:
             connection.execute(
                 text(
-                    f"ALTER TABLE {quote('request_logs')} "
+                    f"ALTER TABLE {quote(Log.__tablename__)} "
                     f"MODIFY COLUMN {quote('response_excerpt')} MEDIUMTEXT NULL"
                 )
             )
+
+
+def find_legacy_tables(target):
+    """Identify this application's old tables without claiming generic names owned by others."""
+    inspector = inspect(target)
+    existing = set(inspector.get_table_names())
+    found = []
+    for name, required in LEGACY_SIGNATURES.items():
+        if name in existing:
+            columns = {column["name"] for column in inspector.get_columns(name)}
+            if required <= columns:
+                found.append(name)
+    return found if LEGACY_ANCHORS.intersection(found) else []
 
 
 @contextmanager
