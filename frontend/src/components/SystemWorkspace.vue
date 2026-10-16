@@ -54,16 +54,18 @@ const recommendation = (item: ComponentTask["clusters"][number]) =>
         ><span>/</span><b>{{ current.module }}</b></template
       >
     </nav>
-    <header class="system-hero">
+    <header class="system-heading">
       <div class="system-title">
         <span class="system-mark large">{{ task.system_id.slice(0, 2) }}</span>
         <div>
-          <p class="eyebrow">SYSTEM TASK · {{ task.id.slice(0, 8) }}</p>
+          <p class="system-run-id">评估编号 {{ task.id.slice(0, 8) }}</p>
           <h1>{{ task.system_name }}</h1>
           <p>
             {{ task.system_id }} · 创建于 {{ time(task.created) }}
             <span v-if="task.parent_id" class="mock-badge">补充评估</span>
-            <span v-if="task.source === 'sample'" class="mock-badge">示例接口数据</span>
+            <span v-if="task.source === 'sample'" class="mock-badge"
+              >示例接口数据</span
+            >
           </p>
         </div>
       </div>
@@ -134,8 +136,7 @@ const recommendation = (item: ComponentTask["clusters"][number]) =>
     <div class="hierarchy-layout">
       <aside class="component-nav">
         <header>
-          <p class="eyebrow">COMPONENTS</p>
-          <h2>组件</h2>
+          <h2>评估组件</h2>
           <span>{{ visibleComponents.length }} 个参与评估</span>
         </header>
         <button
