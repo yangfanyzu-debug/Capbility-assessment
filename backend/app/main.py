@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from . import config, db, service, overview, schema
 from .config import CreateBatch
+from .capacity_results import export_assessment_value
 
 
 @asynccontextmanager
@@ -183,7 +184,6 @@ def export(
             ]
         )
         for row in result["rows"]:
-            spec = row["recommendation"]
             writer.writerow(
                 [
                     safe_cell(x)
@@ -194,14 +194,15 @@ def export(
                         row["module"],
                         row["cluster"],
                         str(row["count"]),
-                        spec.get("CPU"),
-                        spec.get("内存"),
-                        spec.get("磁盘"),
+                        *[
+                            export_assessment_value(row, "recommendation", key)
+                            for key in ("CPU", "内存", "磁盘")
+                        ],
                         row["status"],
                         "; ".join([row["note"], *row["warnings"]]),
                         format_time(row["evaluated_at"]),
                         *[
-                            row["last_dates"].get(k)
+                            export_assessment_value(row, "last_dates", k)
                             for k in ("CPU使用率", "内存使用率", "Filesystem space available")
                         ],
                         row["mode"],

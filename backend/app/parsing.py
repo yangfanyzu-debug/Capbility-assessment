@@ -76,28 +76,10 @@ def parse_profile(body):
     return jobs
 
 
-def parse_capacity(body, module):
-    """上游统一信封：{"code": "0000"|"0001", "msg": ..., "data": {...}}。
-
-    成功正文位于 data[请求组件名] 的唯一元素中。
-    """
-    if not isinstance(body, dict):
-        raise InvalidResponse("容量响应必须是 JSON 对象")
-
-    code = body.get("code")
-    if code == CODE_COLLECTING:
-        data = body.get("data")
-        if data not in (None, {}):
-            raise InvalidResponse("采集状态与评估正文矛盾")
-        return "collecting", str(body.get("msg") or "数据采集中"), None
-
-    data = unwrap_capacity(body)
-    entries = data.get(module)
-    if not isinstance(entries, list) or len(entries) != 1 or not isinstance(entries[0], dict):
-        raise InvalidResponse(f"容量响应 data.{module} 必须是仅含一条评估结果的数组")
-    result_data = entries[0]
-
-    spec = result_data.get("推荐规格")
+def _parse_capacity_entry(entry):
+    if not isinstance(entry, dict):
+        raise InvalidResponse("评估结果必须是对象")
+    spec = entry.get("推荐规格")
     if not isinstance(spec, dict):
         raise InvalidResponse("容量响应缺失推荐规格或规格类型错误")
     normalized = {}
@@ -110,14 +92,62 @@ def parse_capacity(body, module):
             and (not isinstance(value, (int, float)) or math.isfinite(value))
         ):
             normalized[key] = str(value)
-    missing = [k for k in ("CPU", "内存", "磁盘") if k not in normalized]
-    state = "incomplete" if missing else "success"
+    missing = [key for key in ("CPU", "内存", "磁盘") if key not in normalized]
+    return {
+        "raw": entry,
+        "spec": normalized,
+        "status": "incomplete" if missing else "success",
+        "note": "缺少推荐规格：" + "、".join(missing) if missing else "",
+    }
+
+
+def parse_capacity(body, module):
+    """Every item in data[module] belongs to the requested cluster; preserve order and duplicates."""
+    if not isinstance(body, dict):
+        raise InvalidResponse("容量响应必须是 JSON 对象")
+    if body.get("code") == CODE_COLLECTING:
+        if body.get("data") not in (None, {}):
+            raise InvalidResponse("采集状态与评估正文矛盾")
+        return "collecting", str(body.get("msg") or "数据采集中"), None
+    data = unwrap_capacity(body)
+    if module not in data:
+        raise InvalidResponse(f"容量响应缺少请求组件 data.{module}")
+    entries = data[module]
+    if not isinstance(entries, list):
+        raise InvalidResponse(f"容量响应 data.{module} 必须是评估结果数组")
+    if not entries:
+        raise InvalidResponse(f"容量响应 data.{module} 为空，未返回评估结果")
+    items = []
+    for index, entry in enumerate(entries, 1):
+        try:
+            item = _parse_capacity_entry(entry)
+        except InvalidResponse as exc:
+            if len(entries) == 1:
+                raise InvalidResponse(f"容量响应 data.{module}[0]：{exc}") from exc
+            item = {"raw": entry, "spec": {}, "status": "failed", "note": str(exc)}
+        items.append({**item, "index": index})
+    if all(item["status"] == "success" for item in items):
+        state = "success"
+    elif all(item["status"] == "failed" for item in items):
+        state = "failed"
+    else:
+        state = "incomplete"
+    if len(items) == 1:
+        note = items[0]["note"]
+    else:
+        problems = [f"第 {item['index']} 条：{item['note']}" for item in items if item["note"]]
+        note = f"返回 {len(items)} 条评估结果，按接口原顺序完整保留"
+        if problems:
+            note += "；" + "；".join(problems)
     return (
         state,
-        ("缺少推荐规格：" + "、".join(missing)) if missing else "",
+        note,
         {
-            "raw": result_data,
-            "spec": normalized,
+            "raw": entries[0] if len(entries) == 1 else entries,
+            "spec": items[0]["spec"] if len(items) == 1 else {},
+            "items": [
+                {key: value for key, value in item.items() if key != "raw"} for item in items
+            ],
             "metric_version": "2026-09-20",
         },
     )

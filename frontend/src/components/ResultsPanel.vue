@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecommendationValues from "./RecommendationValues.vue";
 import { computed } from "vue";
 import type { Batch } from "../types";
 import { specificWarnings, nextAction } from "../experience";
@@ -27,7 +28,9 @@ const exportUrl = computed(
         <h2>
           集群评估结果 <span class="count-chip">{{ batch.total }} 行</span>
         </h2>
-        <p>点击集群查看历史趋势与请求记录；不同机房分别统计。</p>
+        <p>
+          点击集群逐条查看推荐规格与历史趋势；多条结果共用集群机器数量，不累加。
+        </p>
       </div>
       <div class="button-row">
         <a :href="exportUrl" class="button"
@@ -123,9 +126,27 @@ const exportUrl = computed(
                 >*</span
               >
             </td>
-            <td class="mono">{{ row.recommendation.CPU || "—" }}</td>
-            <td class="mono">{{ row.recommendation.内存 || "—" }}</td>
-            <td class="mono">{{ row.recommendation.磁盘 || "—" }}</td>
+            <td class="mono">
+              <RecommendationValues
+                :assessments="row.assessments"
+                :recommendation="row.recommendation"
+                resource="CPU"
+              />
+            </td>
+            <td class="mono">
+              <RecommendationValues
+                :assessments="row.assessments"
+                :recommendation="row.recommendation"
+                resource="内存"
+              />
+            </td>
+            <td class="mono">
+              <RecommendationValues
+                :assessments="row.assessments"
+                :recommendation="row.recommendation"
+                resource="磁盘"
+              />
+            </td>
             <td>
               <button
                 class="status-button"

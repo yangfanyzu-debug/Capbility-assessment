@@ -1,3 +1,16 @@
+export interface AssessmentSummary {
+  index: number;
+  recommendation: Record<string, string>;
+  status: string;
+  note: string;
+  warnings: string[];
+  last_dates: Record<string, string | null>;
+}
+export interface AssessmentResult extends AssessmentSummary {
+  charts: Chart[];
+  reference: string | null;
+  peers: string[];
+}
 export interface Options {
   profile_concurrency: number;
   capacity_concurrency: number;
@@ -26,6 +39,8 @@ export interface ResultRow {
   count: number;
   specs: Record<string, number>;
   recommendation: Record<string, string>;
+  assessments?: AssessmentSummary[];
+  assessment_count?: number;
   status: string;
   note: string;
   warnings: string[];
@@ -95,6 +110,8 @@ export interface ClusterTask {
   idcs: string[];
   machine_count: number;
   recommendation: Record<string, string>;
+  assessments?: AssessmentSummary[];
+  assessment_count?: number;
   rows: ResultRow[];
 }
 export interface ComponentTask {
@@ -149,6 +166,7 @@ export interface Chart {
   warnings: string[];
 }
 export interface Detail {
+  assessments?: AssessmentResult[];
   rows: ResultRow[];
   kind: string;
   charts: Chart[];

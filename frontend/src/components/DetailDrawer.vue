@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { api, label, time } from "../api";
-import type { Detail, RequestLog } from "../types";
+import type { AssessmentResult, Detail, RequestLog } from "../types";
 import ClusterTrends from "./ClusterTrends.vue";
 import { nextAction } from "../experience";
 const props = defineProps<{ jobId: string; jobIds: string[] }>();
@@ -21,6 +21,33 @@ const hasMore = ref(false);
 const loadingLogs = ref(false);
 let alive = true;
 const row = computed(() => detail.value?.rows[0]);
+const selectedAssessment = ref(0);
+const assessments = computed<AssessmentResult[]>(() => {
+  if (detail.value?.assessments) return detail.value.assessments;
+  if (!detail.value || !row.value) return [];
+  return [
+    {
+      index: 1,
+      recommendation: row.value.recommendation,
+      status: row.value.status,
+      note: row.value.note,
+      warnings: row.value.warnings,
+      last_dates: row.value.last_dates,
+      charts: detail.value.charts,
+      reference: detail.value.reference,
+      peers: detail.value.peers,
+    },
+  ];
+});
+const currentAssessment = computed(
+  () => assessments.value[selectedAssessment.value],
+);
+watch(
+  () => assessments.value.length,
+  (length) => {
+    if (selectedAssessment.value >= length) selectedAssessment.value = 0;
+  },
+);
 const index = computed(() => props.jobIds.indexOf(props.jobId));
 const previous = computed(() =>
   index.value > 0 ? props.jobIds[index.value - 1] : null,
@@ -123,6 +150,7 @@ watch(
   () => props.jobId,
   () => {
     detail.value = null;
+    selectedAssessment.value = 0;
     logs.value = [];
     hasMore.value = false;
     void refresh();
@@ -161,7 +189,9 @@ onBeforeUnmount(() => {
           <p>
             {{ row?.system_name }} · {{ row?.system_id }}
             <span v-if="row?.mode === 'mock'" class="mock-badge">模拟数据</span>
-            <span v-if="row?.source === 'sample'" class="mock-badge">示例接口数据</span>
+            <span v-if="row?.source === 'sample'" class="mock-badge"
+              >示例接口数据</span
+            >
           </p>
         </div>
         <div class="button-row">
@@ -194,6 +224,30 @@ onBeforeUnmount(() => {
         </button>
       </nav>
       <div v-if="detail && row" class="drawer-body">
+        <section
+          v-if="assessments.length > 1 && ['overview', 'trends'].includes(tab)"
+          class="assessment-result-picker"
+        >
+          <label
+            >评估结果
+            <select
+              v-model.number="selectedAssessment"
+              aria-label="选择评估结果"
+            >
+              <option
+                v-for="(assessment, resultIndex) in assessments"
+                :key="assessment.index"
+                :value="resultIndex"
+              >
+                结果 {{ assessment.index }} / {{ assessments.length }} ·
+                {{ label(assessment.status) }}
+              </option>
+            </select>
+          </label>
+          <p>
+            均属于当前请求集群，按接口原顺序完整保留。机器数量不按结果条数累加。
+          </p>
+        </section>
         <template v-if="tab === 'overview'">
           <div class="detail-summary">
             <span :class="['status', row.status]">{{ label(row.status) }}</span
@@ -232,6 +286,18 @@ onBeforeUnmount(() => {
               查看异常日志
             </button>
           </section>
+          <div
+            v-if="assessments.length > 1 && currentAssessment"
+            class="detail-summary"
+          >
+            <b>结果 {{ currentAssessment.index }}</b
+            ><span :class="['status', currentAssessment.status]">{{
+              label(currentAssessment.status)
+            }}</span>
+            <span v-if="currentAssessment.note">{{
+              currentAssessment.note
+            }}</span>
+          </div>
           <h3>当前与推荐规格</h3>
           <table class="spec-comparison">
             <thead>
@@ -254,14 +320,14 @@ onBeforeUnmount(() => {
                   </p>
                 </td>
                 <td>
-                  {{ row.recommendation.CPU || "—" }} /
-                  {{ row.recommendation.内存 || "—" }}
+                  {{ currentAssessment?.recommendation.CPU || "—" }} /
+                  {{ currentAssessment?.recommendation.内存 || "—" }}
                 </td>
               </tr>
               <tr>
                 <td>磁盘总容量</td>
                 <td>接口未提供</td>
-                <td>{{ row.recommendation.磁盘 || "—" }}</td>
+                <td>{{ currentAssessment?.recommendation.磁盘 || "—" }}</td>
               </tr>
             </tbody>
           </table>
@@ -281,9 +347,9 @@ onBeforeUnmount(() => {
           </p>
           <dl class="facts">
             <dt>参照集群</dt>
-            <dd>{{ detail.reference || "未提供" }}</dd>
+            <dd>{{ currentAssessment?.reference || "未提供" }}</dd>
             <dt>同城集群</dt>
-            <dd>{{ detail.peers.join("、") || "未提供" }}</dd>
+            <dd>{{ currentAssessment?.peers.join("、") || "未提供" }}</dd>
             <dt>历史曲线归属</dt>
             <dd>当前请求集群：{{ row.cluster }}</dd>
             <dt>采集重试</dt>
@@ -309,7 +375,9 @@ onBeforeUnmount(() => {
             </dd>
           </dl>
           <section v-if="row.warnings.length" class="quality-box">
-            <h3>数据质量提示</h3>
+            <h3>
+              数据质量提示{{ assessments.length > 1 ? "（全部结果）" : "" }}
+            </h3>
             <ul>
               <li v-for="warning in row.warnings" :key="warning">
                 {{ warning }}
@@ -325,11 +393,12 @@ onBeforeUnmount(() => {
             }}。CPU、内存口径待确认；磁盘按已用空间每日峰值（GB）解释，不据此自动判断推荐规格是否充足。
           </p>
           <ClusterTrends
-            :charts="detail.charts"
+            :key="currentAssessment?.index"
+            :charts="currentAssessment?.charts || []"
             v-model:days="days"
             v-model:zoom="zoom"
           />
-          <div v-if="!detail.charts.length" class="empty">
+          <div v-if="!currentAssessment?.charts.length" class="empty">
             尚未取得历史数据
           </div></template
         >
@@ -495,3 +564,27 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.assessment-result-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.assessment-result-picker label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.assessment-result-picker p {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+</style>

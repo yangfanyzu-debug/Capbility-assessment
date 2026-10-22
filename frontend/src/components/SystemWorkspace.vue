@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import RecommendationValues from "./RecommendationValues.vue";
 import { label, time } from "../api";
 import { preferredModule } from "../experience";
 import type { ComponentTask, SystemTaskDetail } from "../types";
@@ -35,14 +36,6 @@ watch(
   { immediate: true },
 );
 const stages = ["创建任务", "获取画像", "解析拓扑", "评估集群", "任务结束"];
-const recommendation = (item: ComponentTask["clusters"][number]) =>
-  [
-    item.recommendation.CPU,
-    item.recommendation["内存"],
-    item.recommendation["磁盘"],
-  ]
-    .filter(Boolean)
-    .join(" / ") || "—";
 </script>
 
 <template>
@@ -227,7 +220,12 @@ const recommendation = (item: ComponentTask["clusters"][number]) =>
                     }}</span
                   >
                 </td>
-                <td>{{ recommendation(cluster) }}</td>
+                <td>
+                  <RecommendationValues
+                    :assessments="cluster.assessments"
+                    :recommendation="cluster.recommendation"
+                  />
+                </td>
                 <td>
                   <button
                     class="status-button"

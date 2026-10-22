@@ -5,8 +5,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import load_only
 
 from . import config, db
+from .capacity_results import assessment_views, assessment_summaries
 from .db import Batch, Job, Link, Log, Run
-from .parsing import curves, summarize_nodes
+from .parsing import summarize_nodes
 from .overview import summary
 from .upstream import request_payload, response_evidence
 
@@ -309,6 +310,8 @@ def run_data(run_id):
                         "idcs": [row["idc"] for row in rows],
                         "machine_count": sum(row["count"] for row in rows),
                         "recommendation": rows[0]["recommendation"] if rows else {},
+                        "assessment_count": rows[0]["assessment_count"] if rows else 0,
+                        "assessments": rows[0]["assessments"] if rows else [],
                         "rows": rows,
                     }
                 )
@@ -355,20 +358,16 @@ def settle(session, run):
 
 
 def job_rows(job, run):
-    groups, identities = summarize_nodes(job.nodes)
+    groups, _ = summarize_nodes(job.nodes)
     result = job.result or {}
-    raw = result.get("raw", {})
-    warnings = []
-    if result and isinstance(raw.get("本地集群信息"), list):
-        _, other = summarize_nodes(raw["本地集群信息"])
-        if identities != other:
-            warnings.append("画像与容量接口机器清单不一致")
-    elif result:
-        warnings.append("容量接口未提供机器清单，无法核对")
-    charts = curves(raw, run.options["stale_days"]) if result else []
-    if any(c["warnings"] for c in charts):
-        warnings.extend(w for c in charts for w in c["warnings"])
-    last_dates = {c["key"]: c["last_date"] for c in charts}
+    views = assessment_views(result, job.nodes, run.options["stale_days"])
+    assessments = assessment_summaries(views)
+    warnings = [
+        (f"结果 {view['index']}：" if len(views) > 1 else "") + warning
+        for view in views
+        for warning in view["warnings"]
+    ]
+    last_dates = views[0]["last_dates"] if len(views) == 1 else {}
     if not groups:
         groups = {"—": {"count": 0, "warnings": [], "specs": {}}}
     return [
@@ -383,6 +382,8 @@ def job_rows(job, run):
             "count": g["count"],
             "specs": g["specs"],
             "recommendation": result.get("spec", {}),
+            "assessments": assessments,
+            "assessment_count": len(assessments),
             "status": job.status,
             "note": job.note,
             "warnings": list(dict.fromkeys(g["warnings"] + warnings)),
@@ -494,6 +495,8 @@ def detail(job_id):
             raise LookupError("请求记录不存在")
         run = session.get(Run, job.run_id)
         raw = (job.result or {}).get("raw", {})
+        assessments = assessment_views(job.result, job.nodes, run.options["stale_days"])
+        single = assessments[0] if len(assessments) == 1 else {}
         fallback_excerpt = None
         if raw:
             excerpt, size, truncated = response_evidence(raw)
@@ -505,11 +508,10 @@ def detail(job_id):
         return {
             "rows": job_rows(job, run),
             "kind": job.kind,
-            "charts": curves(raw, run.options["stale_days"]) if job.result else [],
-            "reference": raw.get("参照集群") if isinstance(raw.get("参照集群"), str) else None,
-            "peers": [value for value in raw.get("同城集群", []) if isinstance(value, str)]
-            if isinstance(raw.get("同城集群"), list)
-            else [],
+            "assessments": assessments,
+            "charts": single.get("charts", []),
+            "reference": single.get("reference"),
+            "peers": single.get("peers", []),
             "options": run.options,
             "parent_id": run.parent_id,
             "request_payload": request_payload(
