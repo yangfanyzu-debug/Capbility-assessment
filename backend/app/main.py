@@ -118,7 +118,7 @@ def logs(job_id: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1,
 
 
 def safe_cell(value):
-    value = str(value or "")
+    value = str(value if value is not None else "")
     if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
         value = "'" + value
     return value
@@ -181,6 +181,10 @@ def export(
                 "模式",
                 "来源执行",
                 "历史来源",
+                "当前集群机器数（台）",
+                "当前集群CPU总核数",
+                "当前集群内存总量（GB）",
+                "当前集群磁盘总容量（GB）",
             ]
         )
         for row in result["rows"]:
@@ -208,6 +212,10 @@ def export(
                         row["mode"],
                         row["job_id"],
                         row["origin_job_id"],
+                        *[
+                            export_assessment_value(row, "current_resources", key)
+                            for key in ("Total", "cpu", "memory", "disk")
+                        ],
                     ]
                 ]
             )

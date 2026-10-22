@@ -153,3 +153,69 @@ def test_csv_exports_all_results_without_duplicating_machine_rows(monkeypatch):
     assert sum(int(row["数量"]) for row in exported) == 2
     assert exported[0]["推荐CPU"] == "结果 1：2c；结果 2：8c；结果 3：2c"
     assert exported[0]["CPU数据截止"].count("2026-01-01") == 3
+
+
+def test_current_resources_follow_each_result_without_replacing_machine_counts():
+    first, second = entry(), entry("8c")
+    first["当前集群资源"] = {"Total": 12, "cpu": 48, "disk": 2400, "memory": 192}
+    second["当前集群资源"] = {"Total": 0, "cpu": 0, "disk": 0, "memory": "0"}
+    job, run = context([first, second])
+    rows = service.job_rows(job, run)
+    assert sum(row["count"] for row in rows) == 2
+    assert rows[0]["current_resources"] == {}
+    values = [assessment["current_resources"] for assessment in rows[0]["assessments"]]
+    assert values == [first["当前集群资源"], second["当前集群资源"]]
+    assert any(
+        "Total=12" in warning and "画像已识别机器数 2" in warning for warning in rows[0]["warnings"]
+    )
+    assert all(item["status"] == "success" for item in rows[0]["assessments"])
+
+
+def test_current_resource_export_keeps_zero_and_all_result_values(monkeypatch):
+    first, second = entry(), entry()
+    first["当前集群资源"] = {"Total": 12, "cpu": 48, "disk": 2400, "memory": 192}
+    second["当前集群资源"] = {"Total": 0, "cpu": 0, "disk": 0, "memory": 0}
+    job, run = context([first, second])
+    monkeypatch.setattr(
+        main.service, "batch_data", lambda *_args: {"rows": service.job_rows(job, run)}
+    )
+    exported = list(csv.DictReader(io.StringIO(main.export("batch").body.decode("utf-8-sig"))))
+    assert exported[0]["当前集群CPU总核数"] == "结果 1：48；结果 2：0"
+    job, run = context([second])
+    exported = list(csv.DictReader(io.StringIO(main.export("batch").body.decode("utf-8-sig"))))
+    assert exported[0]["当前集群CPU总核数"] == "0"
+
+
+@pytest.mark.parametrize("value", [None, [], False, "bad", -1, float("inf"), "NaN"])
+def test_invalid_optional_resource_values_do_not_discard_recommendations(value):
+    raw = entry()
+    raw["当前集群资源"] = {"Total": 12, "cpu": value, "disk": 2400, "memory": 192}
+    job, run = context([raw])
+    view = service.job_rows(job, run)[0]["assessments"][0]
+    assert job.status == "success" and view["recommendation"]["CPU"] == "2c"
+    assert "cpu" not in view["current_resources"]
+    assert any("当前集群资源.cpu" in warning for warning in view["warnings"])
+
+
+def test_legacy_optional_resources_and_malformed_object_remain_readable():
+    raw = entry()
+    job, run = context([raw])
+    assert service.job_rows(job, run)[0]["current_resources"] == {}
+    raw["当前集群资源"] = []
+    job, run = context([raw])
+    row = service.job_rows(job, run)[0]
+    assert row["current_resources"] == {}
+    assert "当前集群资源必须是对象" in row["warnings"]
+    assert row["status"] == "success"
+
+
+def test_resource_missing_fields_and_fractional_total_produce_quality_warnings():
+    raw = entry()
+    raw["当前集群资源"] = {"Total": 1.5, "cpu": "48"}
+    job, run = context([raw])
+    view = service.job_rows(job, run)[0]["assessments"][0]
+    assert view["current_resources"] == {"cpu": "48"}
+    assert any("Total" in warning for warning in view["warnings"])
+    assert "当前集群资源缺少 disk" in view["warnings"]
+    assert "当前集群资源缺少 memory" in view["warnings"]
+    assert job.status == "success"

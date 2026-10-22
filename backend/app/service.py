@@ -383,6 +383,7 @@ def job_rows(job, run):
             "specs": g["specs"],
             "recommendation": result.get("spec", {}),
             "assessments": assessments,
+            "current_resources": views[0]["current_resources"] if len(views) == 1 else {},
             "assessment_count": len(assessments),
             "status": job.status,
             "note": job.note,

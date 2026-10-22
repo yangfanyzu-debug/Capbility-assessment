@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { api, label, time } from "../api";
 import type { AssessmentResult, Detail, RequestLog } from "../types";
 import ClusterTrends from "./ClusterTrends.vue";
+import CurrentResourceComparison from "./CurrentResourceComparison.vue";
 import { nextAction } from "../experience";
 const props = defineProps<{ jobId: string; jobIds: string[] }>();
 const emit = defineEmits<{
@@ -298,42 +299,11 @@ onBeforeUnmount(() => {
               currentAssessment.note
             }}</span>
           </div>
-          <h3>当前与推荐规格</h3>
-          <table class="spec-comparison">
-            <thead>
-              <tr>
-                <th>资源</th>
-                <th>当前机器规格分布</th>
-                <th>接口推荐规格</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>CPU / 内存</td>
-                <td>
-                  <p v-for="item in detail.rows" :key="item.idc">
-                    {{ item.idc }}：<span
-                      v-for="(count, spec) in item.specs"
-                      :key="spec"
-                      >{{ spec }} × {{ count }}；</span
-                    >
-                  </p>
-                </td>
-                <td>
-                  {{ currentAssessment?.recommendation.CPU || "—" }} /
-                  {{ currentAssessment?.recommendation.内存 || "—" }}
-                </td>
-              </tr>
-              <tr>
-                <td>磁盘总容量</td>
-                <td>接口未提供</td>
-                <td>{{ currentAssessment?.recommendation.磁盘 || "—" }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="muted">
-            推荐规格的单机/集群范围待确认，暂不计算节省比例或容量余量。
-          </p>
+          <h3>当前集群资源与推荐规格</h3>
+          <CurrentResourceComparison
+            :current="currentAssessment?.current_resources"
+            :recommendation="currentAssessment?.recommendation || {}"
+          />
           <h3>当前机器规格</h3>
           <div v-for="item in detail.rows" :key="item.idc" class="node-group">
             <b>{{ item.idc }}</b
@@ -343,7 +313,7 @@ onBeforeUnmount(() => {
             >
           </div>
           <p class="muted">
-            当前磁盘总容量：接口未提供。机器身份不完整时数量需复核。
+            以上机器数量和规格分布来自系统画像，接口资源汇总独立展示；机器身份不完整时数量需复核。
           </p>
           <dl class="facts">
             <dt>参照集群</dt>

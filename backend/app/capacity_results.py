@@ -1,6 +1,7 @@
 """Read per-result views from current and legacy capacity snapshots."""
 
 from .parsing import curves, summarize_nodes
+from .current_resources import read_current_resources
 
 
 def assessment_views(result, nodes, stale_days):
@@ -16,7 +17,12 @@ def assessment_views(result, nodes, stale_days):
     for item in items:
         original = originals[item["index"] - 1] if isinstance(originals, list) else originals
         raw = original if isinstance(original, dict) else {}
-        warnings = []
+        current_resources, warnings = read_current_resources(raw)
+        total = current_resources.get("Total")
+        if total is not None and identities and float(total) != len(identities):
+            warnings.append(
+                f"容量接口集群机器数 Total={total} 与画像已识别机器数 {len(identities)} 不一致，请核对来源"
+            )
         if isinstance(raw.get("本地集群信息"), list):
             _, other = summarize_nodes(raw["本地集群信息"])
             if identities != other:
@@ -30,6 +36,7 @@ def assessment_views(result, nodes, stale_days):
             {
                 "index": item["index"],
                 "recommendation": spec,
+                "current_resources": current_resources,
                 "status": item.get("status", "success" if len(spec) == 3 else "incomplete"),
                 "note": item.get("note", ""),
                 "warnings": list(dict.fromkeys(warnings)),
@@ -55,6 +62,11 @@ def export_assessment_value(row, field, key):
     values = row.get("assessments", [])
     if len(values) > 1:
         return "；".join(
-            f"结果 {value['index']}：{value[field].get(key) or '—'}" for value in values
+            f"结果 {value['index']}：{_export_value(value.get(field, {}).get(key))}"
+            for value in values
         )
-    return row[field].get(key)
+    return row.get(field, {}).get(key)
+
+
+def _export_value(value):
+    return "—" if value is None or value == "" else value

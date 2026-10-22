@@ -1,4 +1,8 @@
+export type CurrentResources = Partial<
+  Record<"Total" | "cpu" | "disk" | "memory", number | string>
+>;
 export interface AssessmentSummary {
+  current_resources?: CurrentResources;
   index: number;
   recommendation: Record<string, string>;
   status: string;
@@ -41,6 +45,7 @@ export interface ResultRow {
   recommendation: Record<string, string>;
   assessments?: AssessmentSummary[];
   assessment_count?: number;
+  current_resources?: CurrentResources;
   status: string;
   note: string;
   warnings: string[];
