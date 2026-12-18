@@ -18,12 +18,12 @@ export const USE_TOPO_DEMO = true;
 
 /**
  * 真实接口前缀：
- *   默认与容量评估后端同源（Vite 代理 /api → FastAPI 8100，生产由 Nginx 反代）。
- *   若系统画像由独立的 ruoyi 服务提供，可在 .env.local 设置
- *   VITE_PROFILE_API_BASE=https://your-ruoyi-host/prod-api 覆盖。
+ *   默认不加任何前缀，直接请求站点根路径下的 /proxy/profile_center/*，
+ *   例如 POST /proxy/profile_center/system/profile（由 Nginx 反代到画像/配置中心服务）。
+ *   如需额外前缀可在 .env.local 设置 VITE_PROFILE_API_BASE 覆盖。
  */
 const PROFILE_API_BASE = (
-  import.meta.env.VITE_PROFILE_API_BASE || `${import.meta.env.BASE_URL}api`
+  import.meta.env.VITE_PROFILE_API_BASE || ""
 ).replace(/\/+$/, "");
 
 const MOCK_PROFILE = {
@@ -178,7 +178,14 @@ async function request(path, { method = "GET", params, body } = {}) {
   if (!response.ok) {
     throw new Error(`请求失败 (${response.status})`);
   }
-  return response.json();
+  const data = await response.json();
+  if (data && typeof data === "object" && data.code !== undefined) {
+    const okCodes = [200, "200", "0000"];
+    if (!okCodes.includes(data.code)) {
+      throw new Error(data.msg || "获取系统画像数据失败");
+    }
+  }
+  return data;
 }
 
 /**
@@ -189,7 +196,11 @@ export function getSystemProfile(params) {
   if (USE_MOCK) {
     return delay(300).then(() => clone(MOCK_PROFILE));
   }
-  return request("/tool/systemProfile/list", { method: "GET", params });
+  // 真实接口：POST /proxy/profile_center/system/profile，请求体 { systemId }
+  return request("/proxy/profile_center/system/profile", {
+    method: "POST",
+    body: { ...(params || {}) },
+  });
 }
 
 /**

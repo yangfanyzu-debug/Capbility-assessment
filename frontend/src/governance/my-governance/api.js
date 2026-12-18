@@ -9,8 +9,8 @@
  * USE_MOCK：
  *   true  → 走本地 mock（mockData.js 的 summaryRes），不区分 systemId
  *   false → 走真实后端 POST {前缀}/proxy/capacity_manager/cap/summary
- * 前缀优先级：VITE_CAPACITY_BRIEF_API_BASE > VITE_PROFILE_API_BASE > `${BASE_URL}api`
- *   （与系统画像保持一致；开发环境默认 /api，生产构建默认 /capacity-assessment/api）
+ * 前缀优先级：VITE_CAPACITY_BRIEF_API_BASE > VITE_PROFILE_API_BASE > 空前缀
+ *   （与系统画像保持一致：默认直接请求站点根路径 /proxy/capacity_manager/cap/summary）
  * ==================================================================
  */
 import summaryRes from "./mockData.js";
@@ -20,7 +20,7 @@ export const USE_MOCK = true;
 export const CAPACITY_BRIEF_API_BASE = (
   import.meta.env.VITE_CAPACITY_BRIEF_API_BASE ||
   import.meta.env.VITE_PROFILE_API_BASE ||
-  `${import.meta.env.BASE_URL}api`
+  ""
 ).replace(/\/+$/, "");
 
 const SUCCESS_CODES = [200, "200", "0000"];

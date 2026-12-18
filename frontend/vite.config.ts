@@ -16,6 +16,11 @@ export default defineConfig(({ command, mode }) => {
           target: env.VITE_REPORT_PROXY_TARGET || "http://127.0.0.1:8081",
           changeOrigin: true,
         },
+        // 画像 / 配置中心代理接口（/proxy/profile_center/*、/proxy/capacity_manager/*）
+        "/proxy": {
+          target: env.VITE_PROXY_TARGET || "http://127.0.0.1:8080",
+          changeOrigin: true,
+        },
       },
     },
   };

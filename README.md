@@ -104,7 +104,7 @@ export UPSTREAM_SOURCE='production'
 
 - 代码位置：`frontend/src/governance/system-profile/`（`SystemProfile.vue`、`api.js`、`linkTopology.js`、`mockData.js`、`topoDemo.js`、`JsonViewer.vue`、`profile-theme.css`）。
 - **Mock 开关**：`frontend/src/governance/system-profile/api.js` 顶部 `USE_MOCK`（`true` 走本地 mock，`false` 走真实接口）；`USE_TOPO_DEMO` 控制是否注入“微服务”125 集群 / 275 链路的演示拓扑。
-- 真实接口默认与容量评估后端同源（`/api/tool/systemProfile/list`、`/api/proxy/profile_center/*`），可用 `VITE_PROFILE_API_BASE` 覆盖为独立 ruoyi 服务地址。
+- 真实接口（`USE_MOCK=false`）不带任何前缀，直接请求站点根路径：`POST /proxy/profile_center/system/profile`，请求体 `{ systemId }`；下载配置 / 读取文件 / 读取链路为 `POST /proxy/profile_center/download/config`、`/proxy/profile_center/readconfig`、`/proxy/profile_center/config/readLink`。如需额外前缀可用 `VITE_PROFILE_API_BASE` 覆盖。
 - 系统总览 / 我的治理点击系统跳转到画像时，会把系统英文 id 作为 `systemId` 传给 `getSystemProfile`；页面内点击系统名称仍可切换系统。
 - 为在 Vue 3 + Vite 中运行，新增依赖 `element-plus`、`@antv/g6`、`sass`，并用本地 `JsonViewer.vue` 替代 `vue-json-viewer`。
 
@@ -178,5 +178,5 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 
 - 代码位置：`frontend/src/governance/my-governance/`（`index.vue`、`ClusterPanel.vue`、`api.js`、`mockData.js`）。
 - **Mock 开关**：`frontend/src/governance/my-governance/api.js` 顶部 `USE_MOCK`（当前 `true` 走本地 `summaryRes` 示例数据；改为 `false` 走真实接口 `POST {前缀}/proxy/capacity_manager/cap/summary`，入参 `{ systemId }`，成功码支持 `200 / '200' / '0000'`）。
-- 接口前缀优先级：`VITE_CAPACITY_BRIEF_API_BASE` > `VITE_PROFILE_API_BASE` > `${BASE_URL}api`（与系统画像保持一致：开发默认 `/api`，生产默认 `/capacity-assessment/api`）。
+- 接口前缀优先级：`VITE_CAPACITY_BRIEF_API_BASE` > `VITE_PROFILE_API_BASE` > 空前缀（与系统画像一致，直接请求 `/proxy/capacity_manager/cap/summary`）。
 - 新增依赖 `echarts@^4.9.0`（与原页面一致）；主题主色调整为容量工作台青蓝色，ECharts 实例使用 `markRaw` 避免被 Vue 3 响应式代理。
