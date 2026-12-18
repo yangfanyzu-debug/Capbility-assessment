@@ -15,7 +15,7 @@
  */
 import summaryRes from "./mockData.js";
 
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 export const CAPACITY_BRIEF_API_BASE = (
   import.meta.env.VITE_CAPACITY_BRIEF_API_BASE ||

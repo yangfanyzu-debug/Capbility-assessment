@@ -14,7 +14,7 @@ import systemProfileRes from "./mockData.js";
 import { buildTopoDemoProfile } from "./topoDemo.js";
 
 export const USE_MOCK = false;
-export const USE_TOPO_DEMO = true;
+export const USE_TOPO_DEMO = false;
 
 /**
  * 真实接口前缀：

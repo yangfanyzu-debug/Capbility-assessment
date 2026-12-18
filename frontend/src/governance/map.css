@@ -190,6 +190,20 @@
   font-style: normal;
   box-shadow: 0 3px 7px rgba(47, 93, 145, 0.22);
 }
+/* 异常数量角标（expNo > 0）：右上角红色角标 + 卡片淡红提示 */
+.wb-map-page .wb-map-system em.wb-map-exp-badge {
+  background: #c0503f;
+  box-shadow: 0 3px 7px rgba(164, 51, 43, 0.28);
+}
+.wb-map-page .wb-map-system.has-exp {
+  border-color: #e8c9c2;
+  background: #fbf6f4;
+}
+.wb-map-page .wb-map-system.has-exp:hover {
+  border-color: #d9a79e;
+  background: #fff;
+  color: #7d2d22;
+}
 .wb-map-lane:nth-child(2) .wb-map-axis {
   background: #eef3f8;
 }

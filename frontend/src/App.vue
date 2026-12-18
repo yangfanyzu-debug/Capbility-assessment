@@ -276,7 +276,9 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
                   : "我的治理 · 当前数据"
               : ["reports", "audit-prompts", "report-detail"].includes(page)
                 ? "报告管理 · 接口数据"
-                : "治理演示数据"
+                : page === "map"
+                  ? "系统总览 · 实时异常"
+                  : "治理演示数据"
         }}</span>
       </header>
       <div

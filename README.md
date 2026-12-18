@@ -180,3 +180,12 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 - **Mock 开关**：`frontend/src/governance/my-governance/api.js` 顶部 `USE_MOCK`（当前 `true` 走本地 `summaryRes` 示例数据；改为 `false` 走真实接口 `POST {前缀}/proxy/capacity_manager/cap/summary`，入参 `{ systemId }`，成功码支持 `200 / '200' / '0000'`）。
 - 接口前缀优先级：`VITE_CAPACITY_BRIEF_API_BASE` > `VITE_PROFILE_API_BASE` > 空前缀（与系统画像一致，直接请求 `/proxy/capacity_manager/cap/summary`）。
 - 新增依赖 `echarts@^4.9.0`（与原页面一致）；主题主色调整为容量工作台青蓝色，ECharts 实例使用 `markRaw` 避免被 Vue 3 响应式代理。
+
+## 系统总览异常角标
+
+系统总览的三视角布局（用户 / 平台 / 职能，共 71 个系统）仍由 `frontend/src/governance/fixtures.json` 的 `governanceMapRows` 绘制；页面挂载时调用 `POST /proxy/capacity_manager/cap/exp/statview` 获取各系统异常数量：
+
+- 接口返回 `{ code: '0000', data: [ { expNo, systemId, system_name } ] }`（生产可能 180+ 条），前端按 `system_name`（去空格）与 fixtures 中的 71 个系统匹配，只统计页面上展示的系统。
+- `expNo > 0` 的系统在卡片右上角显示红色数字角标；顶部汇总同步展示匹配到的异常总数量。
+- 点击系统跳转系统画像时，优先使用接口返回的真实 `systemId`（系统英文标识）作为 `systemId` 查询画像；未匹配到接口数据时退回 `systemByName(name).id`（fixtures.systems 中已登记的系统用其 `id`，其余为哈希生成的 `map-xxx`）。
+- **Mock 开关**：`frontend/src/governance/map/api.js` 顶部 `USE_MOCK`（默认 `false` 走真实接口；改为 `true` 使用本地示例异常数据）。接口路径不带前缀，直接请求 `/proxy/capacity_manager/cap/exp/statview`，可选 `VITE_PROXY_API_BASE` 覆盖前缀。
