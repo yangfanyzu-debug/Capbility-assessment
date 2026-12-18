@@ -3,10 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import AssessmentView from "./components/AssessmentView.vue";
 import GovernanceMap from "./governance/GovernanceMap.vue";
 import GovernanceRules from "./governance/GovernanceRules.vue";
-import MyGovernance from "./governance/MyGovernance.vue";
+import MyGovernance from "./governance/my-governance/index.vue";
 import ResourceApplication from "./governance/ResourceApplication.vue";
 import SystemProfile from "./governance/system-profile/SystemProfile.vue";
 import { USE_MOCK as PROFILE_MOCK } from "./governance/system-profile/api";
+import { USE_MOCK as BRIEF_MOCK } from "./governance/my-governance/api";
 import ReportList from "./governance/report-management/report/index.vue";
 import ReportDetail from "./governance/report-management/report/detail.vue";
 import ReportPreview from "./governance/report-management/preview/index.vue";
@@ -124,6 +125,7 @@ const route = ref<HashRoute>(parseHash());
 const page = ref<Page>(route.value.page);
 const contentRef = ref<HTMLElement | null>(null);
 const assessmentVisited = ref(page.value === "assessment");
+const profileVisited = ref(page.value === "profile");
 const reportsVisited = ref(page.value === "reports");
 const promptsVisited = ref(page.value === "audit-prompts");
 const selectedSystemId = ref("payment");
@@ -147,6 +149,7 @@ function setPage(next: Page) {
   page.value = next;
   route.value = { page: next, params: {}, query: {} };
   if (next === "assessment") assessmentVisited.value = true;
+  if (next === "profile") profileVisited.value = true;
   if (next === "reports") reportsVisited.value = true;
   if (next === "audit-prompts") promptsVisited.value = true;
   window.location.hash = next;
@@ -159,16 +162,11 @@ function openSystem(id: string) {
   setPage("profile");
 }
 
-function openProfile(id: string, cluster: string) {
-  selectedSystemId.value = id;
-  focusCluster.value = cluster;
-  setPage("profile");
-}
-
 function syncHash() {
   route.value = parseHash();
   page.value = route.value.page;
   if (page.value === "assessment") assessmentVisited.value = true;
+  if (page.value === "profile") profileVisited.value = true;
   if (page.value === "reports") reportsVisited.value = true;
   if (page.value === "audit-prompts") promptsVisited.value = true;
 }
@@ -272,6 +270,10 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
               ? PROFILE_MOCK
                 ? "系统画像 · 示例数据"
                 : "系统画像 · 当前数据"
+              : page === "overview"
+                ? BRIEF_MOCK
+                  ? "我的治理 · 示例数据"
+                  : "我的治理 · 当前数据"
               : ["reports", "audit-prompts", "report-detail"].includes(page)
                 ? "报告管理 · 接口数据"
                 : "治理演示数据"
@@ -290,13 +292,9 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
         tabindex="-1"
       >
         <GovernanceMap v-show="page === 'map'" @open-system="openSystem" />
-        <MyGovernance
-          v-show="page === 'overview'"
-          :system-id="selectedSystemId"
-          @select-system="selectedSystemId = $event"
-          @open-profile="openProfile"
-        />
+        <MyGovernance v-show="page === 'overview'" />
         <SystemProfile
+          v-if="profileVisited"
           v-show="page === 'profile'"
           :system-id="selectedSystemId"
           :focus-cluster="focusCluster"

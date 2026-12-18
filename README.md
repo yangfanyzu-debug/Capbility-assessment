@@ -171,3 +171,12 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 - AI 审核管理：模型连接配置（列表、新增/编辑、初审/修订/对话模型绑定）与初始/修订审核提示词版本管理。
 - 接口保持 `/report-management-api/**` 原路径（`api/report.js`、`api/auditPrompt.js`）；Vite 开发代理默认转发到 `http://127.0.0.1:8081`（可用 `VITE_REPORT_PROXY_TARGET` 覆盖），生产环境由 Nginx 将 `/report-management-api/` 反代到若依网关；如需额外前缀可设置 `VITE_REPORT_API_BASE`。若浏览器存在若依登录 Cookie `Admin-Token` 会自动携带 Authorization。
 - 新增依赖 `@vue-office/docx` 用于 DOCX 预览；Element Plus 全局主题色统一为容量工作台青蓝色（`report-theme.css`）。
+
+## 我的治理（整合自 RuoYi-Vue capacityBrief）
+
+“存量治理 / 我的治理”菜单已替换为 RuoYi-Vue `views/tool/capacityBrief` 页面（系统 ID 查询、按组件类型分组、集群面板、资源/推荐规格/算法/本地集群明细、ECharts 数据曲线弹窗）。原容量版我的治理备份在 `docs/archive/MyGovernance-capacity-backup.vue`（配套样式 `docs/archive/overview-capacity-backup.css`）。
+
+- 代码位置：`frontend/src/governance/my-governance/`（`index.vue`、`ClusterPanel.vue`、`api.js`、`mockData.js`）。
+- **Mock 开关**：`frontend/src/governance/my-governance/api.js` 顶部 `USE_MOCK`（当前 `true` 走本地 `summaryRes` 示例数据；改为 `false` 走真实接口 `POST {前缀}/proxy/capacity_manager/cap/summary`，入参 `{ systemId }`，成功码支持 `200 / '200' / '0000'`）。
+- 接口前缀优先级：`VITE_CAPACITY_BRIEF_API_BASE` > `VITE_PROFILE_API_BASE` > `${BASE_URL}api`（与系统画像保持一致：开发默认 `/api`，生产默认 `/capacity-assessment/api`）。
+- 新增依赖 `echarts@^4.9.0`（与原页面一致）；主题主色调整为容量工作台青蓝色，ECharts 实例使用 `markRaw` 避免被 Vue 3 响应式代理。
