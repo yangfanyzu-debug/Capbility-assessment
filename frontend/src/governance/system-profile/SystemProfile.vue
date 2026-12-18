@@ -15,7 +15,7 @@
       <p class="profile-empty__hint">请输入系统英文名称查询系统画像</p>
       <div class="profile-empty__search">
         <el-input
-          :value="systemQuery"
+          :model-value="systemQuery"
           size="default"
           clearable
           placeholder="请输入系统英文名称"
@@ -530,7 +530,7 @@
         </p>
         <div class="profile-switch__row">
           <el-input
-            :value="switchQuery"
+            :model-value="switchQuery"
             size="default"
             clearable
             placeholder="请输入系统英文名称"

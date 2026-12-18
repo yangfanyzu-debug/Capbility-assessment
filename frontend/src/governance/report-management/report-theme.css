@@ -196,3 +196,14 @@
 .el-icon-cpu::before {
   content: "⊞";
 }
+
+/* 全局 base.css 对原生 input 的 focus-visible 描边会叠加在 Element Plus 输入框内部，
+   造成输入框内出现第二层边框；统一交给 el-input__wrapper.is-focus 的边框处理 */
+.el-input__inner:focus-visible,
+.el-textarea__inner:focus-visible,
+.el-select__input:focus-visible,
+.wb-shell .el-input__inner:focus-visible,
+.wb-shell .el-textarea__inner:focus-visible,
+.wb-shell .el-select__input:focus-visible {
+  outline: none;
+}
