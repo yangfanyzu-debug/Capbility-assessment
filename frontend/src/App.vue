@@ -5,10 +5,26 @@ import GovernanceMap from "./governance/GovernanceMap.vue";
 import GovernanceRules from "./governance/GovernanceRules.vue";
 import MyGovernance from "./governance/MyGovernance.vue";
 import ResourceApplication from "./governance/ResourceApplication.vue";
-import SystemProfile from "./governance/SystemProfile.vue";
+import SystemProfile from "./governance/system-profile/SystemProfile.vue";
+import { USE_MOCK as PROFILE_MOCK } from "./governance/system-profile/api";
+import ReportList from "./governance/report-management/report/index.vue";
+import ReportDetail from "./governance/report-management/report/detail.vue";
+import ReportPreview from "./governance/report-management/preview/index.vue";
+import AuditPrompt from "./governance/report-management/audit-prompt/index.vue";
+import ReportAuditWorkbench from "./governance/report-management/audit-workbench/index.vue";
 
 type Page =
-  "map" | "overview" | "profile" | "knowledge" | "simulate" | "assessment";
+  | "map"
+  | "overview"
+  | "profile"
+  | "knowledge"
+  | "simulate"
+  | "assessment"
+  | "reports"
+  | "audit-prompts"
+  | "report-detail"
+  | "report-preview"
+  | "report-audit-workbench";
 const pages: Page[] = [
   "map",
   "overview",
@@ -16,6 +32,8 @@ const pages: Page[] = [
   "knowledge",
   "simulate",
   "assessment",
+  "reports",
+  "audit-prompts",
 ];
 const pageNames: Record<Page, string> = {
   map: "系统总览",
@@ -24,6 +42,11 @@ const pageNames: Record<Page, string> = {
   knowledge: "存量治理 / 治理规则",
   simulate: "增量管控 / 资源申请",
   assessment: "增量管控 / 容量评估",
+  reports: "报告管理 / 报告列表",
+  "audit-prompts": "报告管理 / AI审核管理",
+  "report-detail": "报告管理 / 报告详情",
+  "report-preview": "DOCX预览",
+  "report-audit-workbench": "AI审核工作台",
 };
 const navGroups: {
   label: string;
@@ -45,16 +68,64 @@ const navGroups: {
       { id: "assessment", label: "容量评估", glyph: "▤" },
     ],
   },
+  {
+    label: "报告管理",
+    items: [
+      { id: "reports", label: "报告管理", glyph: "▤" },
+      { id: "audit-prompts", label: "AI审核管理", glyph: "✦" },
+    ],
+  },
 ];
 
-function pageFromHash(): Page {
-  const candidate = window.location.hash.slice(1);
-  return pages.includes(candidate as Page) ? (candidate as Page) : "map";
+interface HashRoute {
+  page: Page;
+  params: Record<string, string>;
+  query: Record<string, string>;
 }
 
-const page = ref<Page>(pageFromHash());
+function parseHash(): HashRoute {
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  const [pathPart, queryPart = ""] = raw.split("?");
+  const query: Record<string, string> = {};
+  new URLSearchParams(queryPart).forEach((value, key) => {
+    query[key] = value;
+  });
+  const segments = pathPart.split("/").filter(Boolean);
+  // 报告管理隐藏路由（对应 ruoyi 的 /report-management/* 路由）
+  if (segments[0] === "report-management") {
+    if (segments[1] === "reports" && segments[2]) {
+      return { page: "report-detail", params: { id: segments[2] }, query };
+    }
+    if (segments[1] === "preview" && segments[2]) {
+      return {
+        page: "report-preview",
+        params: { versionId: segments[2] },
+        query,
+      };
+    }
+    if (segments[1] === "audit-workbench" && segments[2]) {
+      return {
+        page: "report-audit-workbench",
+        params: { reportId: segments[2] },
+        query,
+      };
+    }
+    return { page: "reports", params: {}, query };
+  }
+  const candidate = pathPart;
+  return {
+    page: pages.includes(candidate as Page) ? (candidate as Page) : "map",
+    params: {},
+    query,
+  };
+}
+
+const route = ref<HashRoute>(parseHash());
+const page = ref<Page>(route.value.page);
 const contentRef = ref<HTMLElement | null>(null);
 const assessmentVisited = ref(page.value === "assessment");
+const reportsVisited = ref(page.value === "reports");
+const promptsVisited = ref(page.value === "audit-prompts");
 const selectedSystemId = ref("payment");
 const focusCluster = ref("");
 const navQuery = ref("");
@@ -74,7 +145,10 @@ const filteredNav = computed(() =>
 
 function setPage(next: Page) {
   page.value = next;
+  route.value = { page: next, params: {}, query: {} };
   if (next === "assessment") assessmentVisited.value = true;
+  if (next === "reports") reportsVisited.value = true;
+  if (next === "audit-prompts") promptsVisited.value = true;
   window.location.hash = next;
   drawerOpen.value = false;
 }
@@ -92,8 +166,11 @@ function openProfile(id: string, cluster: string) {
 }
 
 function syncHash() {
-  page.value = pageFromHash();
+  route.value = parseHash();
+  page.value = route.value.page;
   if (page.value === "assessment") assessmentVisited.value = true;
+  if (page.value === "reports") reportsVisited.value = true;
+  if (page.value === "audit-prompts") promptsVisited.value = true;
 }
 
 function submitAgentDraft() {
@@ -112,7 +189,16 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
 </script>
 
 <template>
-  <div class="wb-shell">
+  <ReportPreview
+    v-if="page === 'report-preview'"
+    :version-id="route.params.versionId || ''"
+  />
+  <ReportAuditWorkbench
+    v-else-if="page === 'report-audit-workbench'"
+    :report-id="route.params.reportId || ''"
+    :audit-id="route.query.auditId || ''"
+  />
+  <div v-else class="wb-shell">
     <a class="wb-skip" href="#workbench-content" @click.prevent="skipToContent"
       >跳至主要内容</a
     >
@@ -138,15 +224,28 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
           <div v-if="group.label" class="wb-nav-heading">
             {{ group.label }}
             <small>{{
-              group.label === "存量治理" ? "STOCK" : "INCREMENT"
+              group.label === "存量治理"
+                ? "STOCK"
+                : group.label === "报告管理"
+                  ? "REPORT"
+                  : "INCREMENT"
             }}</small>
           </div>
           <button
             v-for="item in group.items"
             :key="item.id"
             class="wb-nav-item"
-            :class="{ active: page === item.id }"
-            :aria-current="page === item.id ? 'page' : undefined"
+            :class="{
+              active:
+                page === item.id ||
+                (page === 'report-detail' && item.id === 'reports'),
+            }"
+            :aria-current="
+              page === item.id ||
+              (page === 'report-detail' && item.id === 'reports')
+                ? 'page'
+                : undefined
+            "
             @click="setPage(item.id)"
           >
             <span class="wb-nav-glyph">{{ item.glyph }}</span
@@ -167,7 +266,15 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
           ><strong>{{ pageNames[page] }}</strong>
         </div>
         <span class="wb-header-source">{{
-          page === "assessment" ? "容量评估 · 当前数据" : "治理演示数据"
+          page === "assessment"
+            ? "容量评估 · 当前数据"
+            : page === "profile"
+              ? PROFILE_MOCK
+                ? "系统画像 · 示例数据"
+                : "系统画像 · 当前数据"
+              : ["reports", "audit-prompts", "report-detail"].includes(page)
+                ? "报告管理 · 接口数据"
+                : "治理演示数据"
         }}</span>
       </header>
       <div
@@ -177,6 +284,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
         :class="{
           'wb-content-assessment': page === 'assessment',
           'wb-content-map': page === 'map',
+          'wb-content-profile': page === 'profile',
         }"
         :role="page === 'assessment' ? undefined : 'main'"
         tabindex="-1"
@@ -193,7 +301,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
           :system-id="selectedSystemId"
           :focus-cluster="focusCluster"
           @select-system="
-            selectedSystemId = $event;
+            selectedSystemId = String($event).toLowerCase();
             focusCluster = '';
           "
         />
@@ -203,6 +311,12 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
           v-if="assessmentVisited"
           v-show="page === 'assessment'"
           :active="page === 'assessment'"
+        />
+        <ReportList v-if="reportsVisited" v-show="page === 'reports'" />
+        <AuditPrompt v-if="promptsVisited" v-show="page === 'audit-prompts'" />
+        <ReportDetail
+          v-if="page === 'report-detail'"
+          :report-id="route.params.id || ''"
         />
       </div>
     </div>

@@ -6,7 +6,7 @@
 .wb-map-page {
   display: block;
   max-width: 1580px;
-  font-family: "Noto Sans SC", sans-serif;
+  font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
 }
 .wb-map-summary {
   min-height: 76px;
@@ -25,8 +25,7 @@
   margin: 0 0 3px;
   color: #2f5d91 !important;
   font:
-    10px "DM Mono",
-    monospace;
+    10px "SFMono-Regular", Consolas, monospace;
   letter-spacing: 0.16em;
 }
 .wb-map-page .wb-map-summary h1 {
@@ -59,8 +58,7 @@
   margin-bottom: 2px;
   color: #223b5d;
   font:
-    700 18px "DM Mono",
-    monospace;
+    700 18px "SFMono-Regular", Consolas, monospace;
 }
 .wb-governance-map {
   overflow: auto;
@@ -115,8 +113,7 @@
   margin-top: 4px;
   color: #8b95a5;
   font:
-    7px "DM Mono",
-    monospace;
+    7px "SFMono-Regular", Consolas, monospace;
   letter-spacing: 0.08em;
 }
 .wb-map-group-grid {
@@ -189,8 +186,7 @@
   display: grid;
   place-items: center;
   font:
-    8px "DM Mono",
-    monospace;
+    8px "SFMono-Regular", Consolas, monospace;
   font-style: normal;
   box-shadow: 0 3px 7px rgba(47, 93, 145, 0.22);
 }

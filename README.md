@@ -96,7 +96,17 @@ export UPSTREAM_SOURCE='production'
 
 开发后续表结构变更时，在开发库生成迁移草稿：`PYTHONPATH=backend .venv/bin/alembic -c backend/alembic.ini revision --autogenerate -m "变更说明"`。必须审查生成的升级和回退语句，再提交迁移文件；发布命令只执行已经提交的迁移。
 
-部署采用 Nginx 静态资源 + `/capacity-assessment/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。页面引用 Google Fonts；完全隔离的内网会回退到系统字体，不影响评估功能。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
+部署采用 Nginx 静态资源 + `/capacity-assessment/api/` 反代 FastAPI，Worker 独立托管。前端 `npm --prefix frontend run build` 输出 `frontend/dist`。页面不引用任何外网字体或 CDN 资源，全部使用本机系统字体栈，适用于完全隔离的内网环境。本文不表示远端部署已完成；具体服务器仍按公共运维文档确认。
+
+## 系统画像（整合自 ruoyi）
+
+“存量治理 / 系统画像”菜单已替换为整合自 `RuoYi-Vue` 的系统画像页面（组件拓扑、主机列表、集群关系、链路关系图 G6 拓扑、下载配置 / 读取文件 / 读取链路）。原容量版系统画像备份在 `docs/archive/SystemProfile-capacity-backup.vue`（配套样式 `docs/archive/profile-capacity-backup.css`）。
+
+- 代码位置：`frontend/src/governance/system-profile/`（`SystemProfile.vue`、`api.js`、`linkTopology.js`、`mockData.js`、`topoDemo.js`、`JsonViewer.vue`、`profile-theme.css`）。
+- **Mock 开关**：`frontend/src/governance/system-profile/api.js` 顶部 `USE_MOCK`（`true` 走本地 mock，`false` 走真实接口）；`USE_TOPO_DEMO` 控制是否注入“微服务”125 集群 / 275 链路的演示拓扑。
+- 真实接口默认与容量评估后端同源（`/api/tool/systemProfile/list`、`/api/proxy/profile_center/*`），可用 `VITE_PROFILE_API_BASE` 覆盖为独立 ruoyi 服务地址。
+- 系统总览 / 我的治理点击系统跳转到画像时，会把系统英文 id 作为 `systemId` 传给 `getSystemProfile`；页面内点击系统名称仍可切换系统。
+- 为在 Vue 3 + Vite 中运行，新增依赖 `element-plus`、`@antv/g6`、`sass`，并用本地 `JsonViewer.vue` 替代 `vue-json-viewer`。
 
 ## 关键语义
 
@@ -151,3 +161,13 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 每个系统是一项独立任务。进入系统后按组件切换并查看各组件进度，再进入集群查看当前规格、推荐规格、历史趋势、逐次请求/响应和异常日志；系统画像请求也可单独查看。补充重试只重试该系统未完成项，成功结果保留来源。
 
 任务中心支持系统名称/ID 与状态筛选，直接显示阶段、总体进度、成功数和异常数；筛选和分页在数据库执行，任务列表不读取完整容量结果。顶部“汇总结果”可选择评估批次，查看跨系统最终表格并导出当前筛选或系统状态。配置关闭或取消不会保存草稿；应用后仅影响新评估。历史趋势共用时间范围、缩放与日期联动，上一/下一集群保留当前页签和范围。CPU、内存保留接口原值及待确认口径，磁盘按已用空间每日峰值 GB 展示。
+
+## 报告管理（整合自 ruoyi-cloud-ops）
+
+新增一级菜单“报告管理”，下含两个二级菜单：**报告管理**（`#reports`）与 **AI审核管理**（`#audit-prompts`），代码位于 `frontend/src/governance/report-management/`，完整保留 ruoyi-cloud-ops 的页面逻辑与接口：
+
+- 报告列表：筛选（系统 / 标题 / 月份 / 状态 / 快捷筛选）、分页、JIRA 任务状态与重试、初审/修订审核状态、上传新版本（DOCX）、确认定稿、详情弹窗（版本列表、审核结果、重新审核）。
+- 报告详情（隐藏路由 `#/report-management/reports/:id`）、DOCX 预览（`#/report-management/preview/:versionId`，独立全屏页）、AI 审核工作台（`#/report-management/audit-workbench/:reportId?auditId=`，独立全屏页，含 DOCX 预览、审核记录 Markdown、报告 Agent 对话）。
+- AI 审核管理：模型连接配置（列表、新增/编辑、初审/修订/对话模型绑定）与初始/修订审核提示词版本管理。
+- 接口保持 `/report-management-api/**` 原路径（`api/report.js`、`api/auditPrompt.js`）；Vite 开发代理默认转发到 `http://127.0.0.1:8081`（可用 `VITE_REPORT_PROXY_TARGET` 覆盖），生产环境由 Nginx 将 `/report-management-api/` 反代到若依网关；如需额外前缀可设置 `VITE_REPORT_API_BASE`。若浏览器存在若依登录 Cookie `Admin-Token` 会自动携带 Authorization。
+- 新增依赖 `@vue-office/docx` 用于 DOCX 预览；Element Plus 全局主题色统一为容量工作台青蓝色（`report-theme.css`）。

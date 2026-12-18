@@ -209,7 +209,11 @@ async def main():
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:
+            # Windows 的 ProactorEventLoop 不支持 add_signal_handler，退回 signal.signal
+            signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
     tasks = set()
     while not stop.is_set():
         work = claim()
