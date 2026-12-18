@@ -172,15 +172,6 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 - 接口保持 `/report-management-api/**` 原路径（`api/report.js`、`api/auditPrompt.js`）；Vite 开发代理默认转发到 `http://127.0.0.1:8081`（可用 `VITE_REPORT_PROXY_TARGET` 覆盖），生产环境由 Nginx 将 `/report-management-api/` 反代到若依网关；如需额外前缀可设置 `VITE_REPORT_API_BASE`。若浏览器存在若依登录 Cookie `Admin-Token` 会自动携带 Authorization。
 - 新增依赖 `@vue-office/docx` 用于 DOCX 预览；Element Plus 全局主题色统一为容量工作台青蓝色（`report-theme.css`）。
 
-## 我的治理（整合自 RuoYi-Vue capacityBrief）
-
-“存量治理 / 我的治理”菜单已替换为 RuoYi-Vue `views/tool/capacityBrief` 页面（系统 ID 查询、按组件类型分组、集群面板、资源/推荐规格/算法/本地集群明细、ECharts 数据曲线弹窗）。原容量版我的治理备份在 `docs/archive/MyGovernance-capacity-backup.vue`（配套样式 `docs/archive/overview-capacity-backup.css`）。
-
-- 代码位置：`frontend/src/governance/my-governance/`（`index.vue`、`ClusterPanel.vue`、`api.js`、`mockData.js`）。
-- **Mock 开关**：`frontend/src/governance/my-governance/api.js` 顶部 `USE_MOCK`（当前 `true` 走本地 `summaryRes` 示例数据；改为 `false` 走真实接口 `POST {前缀}/proxy/capacity_manager/cap/summary`，入参 `{ systemId }`，成功码支持 `200 / '200' / '0000'`）。
-- 接口前缀优先级：`VITE_CAPACITY_BRIEF_API_BASE` > `VITE_PROFILE_API_BASE` > 空前缀（与系统画像一致，直接请求 `/proxy/capacity_manager/cap/summary`）。
-- 新增依赖 `echarts@^4.9.0`（与原页面一致）；主题主色调整为容量工作台青蓝色，ECharts 实例使用 `markRaw` 避免被 Vue 3 响应式代理。
-
 ## 系统总览异常角标
 
 系统总览的三视角布局（用户 / 平台 / 职能，共 71 个系统）仍由 `frontend/src/governance/fixtures.json` 的 `governanceMapRows` 绘制；页面挂载时调用 `POST /proxy/capacity_manager/cap/exp/statview` 获取各系统异常数量：
@@ -189,3 +180,15 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 - `expNo > 0` 的系统在卡片右上角显示红色数字角标；顶部汇总同步展示匹配到的异常总数量。
 - 点击系统跳转系统画像时，优先使用接口返回的真实 `systemId`（系统英文标识）作为 `systemId` 查询画像；未匹配到接口数据时退回 `systemByName(name).id`（fixtures.systems 中已登记的系统用其 `id`，其余为哈希生成的 `map-xxx`）。
 - **Mock 开关**：`frontend/src/governance/map/api.js` 顶部 `USE_MOCK`（默认 `false` 走真实接口；改为 `true` 使用本地示例异常数据）。接口路径不带前缀，直接请求 `/proxy/capacity_manager/cap/exp/statview`，可选 `VITE_PROXY_API_BASE` 覆盖前缀。
+
+## 报告管理 / 缩扩容
+
+“报告管理”菜单下新增二级菜单“缩扩容”（`#scaling`），页面基于 RuoYi-Vue `capacityBrief` 复制扩展，代码位于 `frontend/src/governance/report-management/scaling/`（`index.vue`、`ClusterPanel.vue`、`api.js`）。
+
+- 接口：`POST /proxy/capacity_manager/cap/deepanalyze`，请求体 `{ systemId }`，成功码支持 `200 / '200' / '0000'`；接口路径无前缀，可用 `VITE_PROXY_API_BASE` 覆盖。
+- **Mock 开关**：`scaling/api.js` 顶部 `USE_MOCK`（默认 `false` 走真实接口；改为 `true` 使用内置示例数据，含巡检数据 / 使用率标识 / 集群组名）。
+- 在容量简报能力（组件分组、集群 tab、当前集群资源 / 推荐规格 / 算法、本地集群信息、ECharts 数据曲线弹窗）基础上，额外展示 deepanalyze 返回的三个字段：
+  - **集群使用率标识**：集群面板顶部状态徽标（异常/超负荷→红、预警/偏高→橙、正常→绿、其它→灰）。
+  - **集群组名**：顶部信息 chip。
+  - **参照集群巡检数据**：按节点 IP 展示 CPU 使用率（均值/峰值/P99/P97）、内存使用率（均值/峰值/P99）、存储使用率（使用率/可用/总量），悬浮可查看接口返回的全部统计项（含最小/最大/code）。
+- 新增依赖 `echarts@^4.9.0`（与页面一致，ECharts 实例使用 `markRaw`）。

@@ -2,6 +2,14 @@
   <div class="cp">
     <!-- 元信息 -->
     <div class="cp-chips">
+      <span
+        v-if="item.集群使用率标识"
+        class="cp-status"
+        :class="usageTone"
+        :title="`集群使用率标识：${item.集群使用率标识}`"
+      >
+        <i></i>{{ item.集群使用率标识 }}
+      </span>
       <span v-if="item.集群组名" class="cp-chip">
         <em>集群组名</em>{{ item.集群组名 }}
       </span>
@@ -61,6 +69,64 @@
           </div>
           <div v-if="!algos.length" class="cp-algo is-empty">暂无算法结果</div>
         </div>
+      </div>
+    </div>
+
+    <!-- 参照集群巡检数据 -->
+    <div v-if="inspections.length" class="cp-block">
+      <h4 class="cp-block__title">
+        参照集群巡检数据
+        <span>{{ inspections.length }} 个节点</span>
+      </h4>
+      <div class="cp-table-wrap">
+        <table class="cp-table cp-inspect-table">
+          <thead>
+            <tr>
+              <th>节点 IP</th>
+              <th>CPU 使用率</th>
+              <th>内存使用率</th>
+              <th>存储使用率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in inspections" :key="row.ip">
+              <td class="is-mono is-strong">{{ row.ip }}</td>
+              <td>
+                <template v-if="row.cpu">
+                  <div class="cp-inspect-main">
+                    {{ fmtMetric(row.cpu.avg) }}<i>%</i>
+                  </div>
+                  <div class="cp-inspect-sub" :title="inspectTitle(row.cpu)">
+                    峰值 {{ fmtMetric(row.cpu.max) }}% · P99 {{ fmtMetric(row.cpu.p99) }}% · P97 {{ fmtMetric(row.cpu.p97) }}%
+                  </div>
+                </template>
+                <span v-else class="is-muted">—</span>
+              </td>
+              <td>
+                <template v-if="row.memory">
+                  <div class="cp-inspect-main">
+                    {{ fmtMetric(row.memory.avg) }}<i>%</i>
+                  </div>
+                  <div class="cp-inspect-sub" :title="inspectTitle(row.memory)">
+                    峰值 {{ fmtMetric(row.memory.max) }}% · P99 {{ fmtMetric(row.memory.p99) }}%
+                  </div>
+                </template>
+                <span v-else class="is-muted">—</span>
+              </td>
+              <td>
+                <template v-if="row.storage">
+                  <div class="cp-inspect-main">
+                    {{ fmtMetric(row.storage.usage) }}<i>%</i>
+                  </div>
+                  <div class="cp-inspect-sub" :title="inspectTitle(row.storage)">
+                    可用 {{ fmtMetric(row.storage.AvailableSize) }}G / 总量 {{ fmtMetric(row.storage.TotalSize) }}G
+                  </div>
+                </template>
+                <span v-else class="is-muted">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -186,6 +252,29 @@ export default {
           tone: growth > 0.05 ? 'is-up' : growth < -0.05 ? 'is-down' : 'is-flat'
         }
       })
+    },
+    /** 集群使用率标识的语义配色：异常/超负荷 → 红，预警 → 橙，正常 → 绿 */
+    usageTone() {
+      const text = String(this.item.集群使用率标识 || '')
+      if (!text) return 'is-neutral'
+      if (/异常|超负荷|超限|过高|不足|告警|风险/.test(text)) return 'is-danger'
+      if (/偏高|预警|关注|接近|紧张/.test(text)) return 'is-warn'
+      if (/正常|健康|合理|充足|平稳/.test(text)) return 'is-ok'
+      return 'is-neutral'
+    },
+    /** 参照集群巡检数据：按节点 IP 展开为数组，便于表格渲染 */
+    inspections() {
+      const raw = this.item.参照集群巡检数据
+      if (!raw || typeof raw !== 'object') return []
+      return Object.keys(raw).map((ip) => {
+        const data = raw[ip] || {}
+        return {
+          ip,
+          cpu: data.CPU使用率 || null,
+          memory: data.内存使用率 || null,
+          storage: data.存储使用率 || null
+        }
+      })
     }
   },
   methods: {
@@ -227,6 +316,32 @@ export default {
         return `↓ ${pct}%`
       }
       return '— 持平'
+    },
+    /** 巡检指标数值展示：保留两位小数并去掉多余的 0，空值显示 — */
+    fmtMetric(v) {
+      if (v === null || v === undefined || v === '') return '—'
+      const n = Number(v)
+      if (!isFinite(n)) return String(v)
+      return String(Number(n.toFixed(2)))
+    },
+    /** 巡检指标悬浮提示：展示接口返回的全部统计项（含最小/最大/P97/P99 等） */
+    inspectTitle(metric) {
+      if (!metric || typeof metric !== 'object') return ''
+      const labels = {
+        avg: '均值',
+        min: '最小',
+        max: '最大',
+        p97: 'P97',
+        p99: 'P99',
+        usage: '使用率',
+        AvailableSize: '可用容量',
+        TotalSize: '总容量'
+      }
+      const parts = Object.keys(metric)
+        .filter((k) => k !== 'code' && metric[k] !== null && metric[k] !== undefined && metric[k] !== '')
+        .map((k) => `${labels[k] || k} ${metric[k]}`)
+      if (metric.code !== undefined) parts.push(`标识 code ${metric.code}`)
+      return parts.join(' · ')
     }
   }
 }
@@ -527,7 +642,7 @@ export default {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dbe3ef;
+    background: #dbe4ec;
     border-radius: 999px;
   }
 
@@ -557,7 +672,7 @@ export default {
     top: 0;
     z-index: 2;
     padding: 9px 12px;
-    background: #f7f9fd;
+    background: #f7fafc;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.04em;
@@ -638,5 +753,89 @@ export default {
     background: #f4efff;
     color: #6d4bd8;
   }
+}
+
+/* ---------- 集群使用率标识 ---------- */
+.cp-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+
+  i {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.is-danger {
+    color: #b3392b;
+    background: #fdf1ef;
+    border-color: #f3d2cc;
+  }
+
+  &.is-warn {
+    color: #a05f12;
+    background: #fff6e8;
+    border-color: #f1ddb9;
+  }
+
+  &.is-ok {
+    color: #1c7a5c;
+    background: #eaf7f1;
+    border-color: #c8e6d8;
+  }
+
+  &.is-neutral {
+    color: #52616f;
+    background: #f4f7fa;
+    border-color: #e1e8ef;
+  }
+}
+
+/* ---------- 参照集群巡检数据 ---------- */
+.cp-inspect-table {
+  min-width: 760px;
+
+  td {
+    vertical-align: top;
+    white-space: normal;
+  }
+}
+
+.cp-inspect-main {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--cb-ink, #0f172a);
+  font-variant-numeric: tabular-nums;
+
+  i {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 400;
+    color: #a3aec0;
+  }
+}
+
+.cp-inspect-sub {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #8b98ad;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 </style>

@@ -12,7 +12,7 @@
           class="cb-search__input"
           type="text"
           :disabled="loading"
-          placeholder="输入系统 ID 查询容量简报，如 PAY"
+          placeholder="输入系统 ID 查询缩扩容分析，如 PAY"
           @keyup.enter="handleSearch"
         />
         <button class="cb-search__btn" type="button" :disabled="loading" @click="handleSearch">
@@ -64,12 +64,12 @@
           <path d="M4 17.5V12m5 5.5V8m5 9.5V5m5 12.5v-7" />
         </svg>
       </span>
-      <h3>{{ searched ? '该系统暂无容量数据' : '输入系统 ID 开始查询' }}</h3>
+      <h3>{{ searched ? '该系统暂无缩扩容分析数据' : '输入系统 ID 开始查询' }}</h3>
       <p>
         {{
           searched
             ? '换个系统 ID 试试，或确认容量管理平台是否已采集该系统的集群数据。'
-            : '查询后按组件类型分组展示集群容量水位、推荐规格与本地集群明细。'
+            : '查询后按组件类型分组展示集群容量水位、推荐规格、参照集群巡检数据与本地集群明细。'
         }}
       </p>
     </div>
@@ -169,7 +169,7 @@
 import { markRaw } from 'vue'
 import echarts from 'echarts'
 import ClusterPanel from './ClusterPanel.vue'
-import { getCapacitySummary, pickPayload, normalizeSummary, metricsOf } from './api'
+import { getDeepAnalyze, pickPayload, normalizeSummary, metricsOf } from './api'
 
 /** 各组件类型的主题色（键是后端返回的分组名，取不到就按顺序回退） */
 const GROUP_TONES = {
@@ -339,7 +339,7 @@ export default {
       this.loading = true
       this.error = ''
       try {
-        const res = await getCapacitySummary(systemId)
+        const res = await getDeepAnalyze(systemId)
         const { groups, totals } = normalizeSummary(pickPayload(res))
         this.groups = groups
         this.totals = totals
@@ -638,7 +638,6 @@ export default {
       color: #a8b3c4;
     }
 
-    /* 焦点态由外层 .cb-search:focus-within 统一描边，内层输入框不再叠加默认 outline */
     &:focus-visible {
       outline: none;
     }
@@ -667,7 +666,6 @@ export default {
     transition: filter 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
 
     &:hover:not(:disabled) {
-      /* 显式重写背景/边框，避免被全局 button:hover 的浅色背景覆盖成白底白字 */
       border-color: transparent;
       background: linear-gradient(135deg, #1490ad 0%, #0b6f8e 100%);
       filter: brightness(1.05);
@@ -1044,7 +1042,6 @@ export default {
   transition: all 0.18s ease;
 
   &:hover {
-    border-color: transparent;
     background: #e9f4f6;
     color: #334155;
   }

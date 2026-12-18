@@ -3,16 +3,16 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import AssessmentView from "./components/AssessmentView.vue";
 import GovernanceMap from "./governance/GovernanceMap.vue";
 import GovernanceRules from "./governance/GovernanceRules.vue";
-import MyGovernance from "./governance/my-governance/index.vue";
+import MyGovernance from "./governance/MyGovernance.vue";
 import ResourceApplication from "./governance/ResourceApplication.vue";
 import SystemProfile from "./governance/system-profile/SystemProfile.vue";
 import { USE_MOCK as PROFILE_MOCK } from "./governance/system-profile/api";
-import { USE_MOCK as BRIEF_MOCK } from "./governance/my-governance/api";
 import ReportList from "./governance/report-management/report/index.vue";
 import ReportDetail from "./governance/report-management/report/detail.vue";
 import ReportPreview from "./governance/report-management/preview/index.vue";
 import AuditPrompt from "./governance/report-management/audit-prompt/index.vue";
 import ReportAuditWorkbench from "./governance/report-management/audit-workbench/index.vue";
+import ScalingView from "./governance/report-management/scaling/index.vue";
 
 type Page =
   | "map"
@@ -23,6 +23,7 @@ type Page =
   | "assessment"
   | "reports"
   | "audit-prompts"
+  | "scaling"
   | "report-detail"
   | "report-preview"
   | "report-audit-workbench";
@@ -35,6 +36,7 @@ const pages: Page[] = [
   "assessment",
   "reports",
   "audit-prompts",
+  "scaling",
 ];
 const pageNames: Record<Page, string> = {
   map: "系统总览",
@@ -45,6 +47,7 @@ const pageNames: Record<Page, string> = {
   assessment: "增量管控 / 容量评估",
   reports: "报告管理 / 报告列表",
   "audit-prompts": "报告管理 / AI审核管理",
+  scaling: "报告管理 / 缩扩容",
   "report-detail": "报告管理 / 报告详情",
   "report-preview": "DOCX预览",
   "report-audit-workbench": "AI审核工作台",
@@ -74,6 +77,7 @@ const navGroups: {
     items: [
       { id: "reports", label: "报告管理", glyph: "▤" },
       { id: "audit-prompts", label: "AI审核管理", glyph: "✦" },
+      { id: "scaling", label: "缩扩容", glyph: "⇅" },
     ],
   },
 ];
@@ -128,6 +132,7 @@ const assessmentVisited = ref(page.value === "assessment");
 const profileVisited = ref(page.value === "profile");
 const reportsVisited = ref(page.value === "reports");
 const promptsVisited = ref(page.value === "audit-prompts");
+const scalingVisited = ref(page.value === "scaling");
 const selectedSystemId = ref("payment");
 const focusCluster = ref("");
 const navQuery = ref("");
@@ -152,6 +157,7 @@ function setPage(next: Page) {
   if (next === "profile") profileVisited.value = true;
   if (next === "reports") reportsVisited.value = true;
   if (next === "audit-prompts") promptsVisited.value = true;
+  if (next === "scaling") scalingVisited.value = true;
   window.location.hash = next;
   drawerOpen.value = false;
 }
@@ -162,6 +168,12 @@ function openSystem(id: string) {
   setPage("profile");
 }
 
+function openProfile(id: string, cluster: string) {
+  selectedSystemId.value = id;
+  focusCluster.value = cluster;
+  setPage("profile");
+}
+
 function syncHash() {
   route.value = parseHash();
   page.value = route.value.page;
@@ -169,6 +181,7 @@ function syncHash() {
   if (page.value === "profile") profileVisited.value = true;
   if (page.value === "reports") reportsVisited.value = true;
   if (page.value === "audit-prompts") promptsVisited.value = true;
+  if (page.value === "scaling") scalingVisited.value = true;
 }
 
 function submitAgentDraft() {
@@ -270,11 +283,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
               ? PROFILE_MOCK
                 ? "系统画像 · 示例数据"
                 : "系统画像 · 当前数据"
-              : page === "overview"
-                ? BRIEF_MOCK
-                  ? "我的治理 · 示例数据"
-                  : "我的治理 · 当前数据"
-              : ["reports", "audit-prompts", "report-detail"].includes(page)
+              : ["reports", "audit-prompts", "report-detail", "scaling"].includes(page)
                 ? "报告管理 · 接口数据"
                 : page === "map"
                   ? "系统总览 · 实时异常"
@@ -294,7 +303,12 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
         tabindex="-1"
       >
         <GovernanceMap v-show="page === 'map'" @open-system="openSystem" />
-        <MyGovernance v-show="page === 'overview'" />
+        <MyGovernance
+          v-show="page === 'overview'"
+          :system-id="selectedSystemId"
+          @select-system="selectedSystemId = $event"
+          @open-profile="openProfile"
+        />
         <SystemProfile
           v-if="profileVisited"
           v-show="page === 'profile'"
@@ -314,6 +328,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
         />
         <ReportList v-if="reportsVisited" v-show="page === 'reports'" />
         <AuditPrompt v-if="promptsVisited" v-show="page === 'audit-prompts'" />
+        <ScalingView v-if="scalingVisited" v-show="page === 'scaling'" />
         <ReportDetail
           v-if="page === 'report-detail'"
           :report-id="route.params.id || ''"
