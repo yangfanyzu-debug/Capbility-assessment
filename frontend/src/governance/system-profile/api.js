@@ -13,7 +13,7 @@
 import systemProfileRes from "./mockData.js";
 import { buildTopoDemoProfile } from "./topoDemo.js";
 
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 export const USE_TOPO_DEMO = true;
 
 /**
@@ -29,7 +29,9 @@ const PROFILE_API_BASE = (
 const MOCK_PROFILE = {
   code: 200,
   msg: "success",
-  data: USE_TOPO_DEMO ? buildTopoDemoProfile(systemProfileRes) : systemProfileRes,
+  data: USE_TOPO_DEMO
+    ? buildTopoDemoProfile(systemProfileRes)
+    : systemProfileRes,
 };
 
 // mock：从源端下载资源配置
@@ -59,7 +61,7 @@ const MOCK_READ_CONFIG = {
         "\tdefault_type  application/octet-stream;\n" +
         "\tlog_format  main  '$remote_addr - $remote_user [$time_local] \"$request\" '\n" +
         "\t                  '$status $body_bytes_sent \"$http_referer\" '\n" +
-        "\t                  '\"$http_user_agent\" \"$http_x_forwarded_for\"';\n" +
+        '\t                  \'"$http_user_agent" "$http_x_forwarded_for"\';\n' +
         "\n" +
         "\t# 上游服务\n" +
         "\tupstream app_backend {\n" +
@@ -104,7 +106,8 @@ const MOCK_READ_CONFIG = {
         {
           "eureka.client.httpPing.enable": true,
           "eureka.client.httpPing.retryCount": 2,
-          "eureka.client.service-url.defaultZone": "http://eureka-kzx1:8761/eureka/",
+          "eureka.client.service-url.defaultZone":
+            "http://eureka-kzx1:8761/eureka/",
           "spring.datasource.url":
             "jdbc:mysql://bjb-dasp-mysql-kzx:3306/pay?useUnicode=true",
           "server.port": 8080,
@@ -215,7 +218,10 @@ export function readComponentConfig(data) {
   if (USE_MOCK) {
     return delay(600).then(() => clone(MOCK_READ_CONFIG));
   }
-  return request("/proxy/profile_center/readconfig", { method: "POST", body: data });
+  return request("/proxy/profile_center/readconfig", {
+    method: "POST",
+    body: data,
+  });
 }
 
 /**
