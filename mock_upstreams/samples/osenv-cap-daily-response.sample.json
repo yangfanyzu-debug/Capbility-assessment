@@ -7,7 +7,13 @@
     "同城集群": [
       "bpc-nw-haproxy-1",
       "bpc-kjy-haproxy01"
-    ],
+    ], 
+    "当前集群资源": {
+      "Total": 12,
+      "cpu": 48,
+      "disk": 2400,
+      "memory": 192
+    },
     "推荐规格": {
       "CPU": "2c",
       "内存": "4G",
