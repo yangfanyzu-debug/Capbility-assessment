@@ -64,6 +64,7 @@ def capacity(request: CapacityRequest):
             detail=f"未找到组件或集群: {request.module}/{request.clusterName}",
         )
     sample = read_json(CAPACITY_SAMPLE)
-    result = copy.deepcopy(next(iter(sample["data"].values()))[0])
-    result["本地集群信息"] = nodes
-    return {"code": sample["code"], "data": {request.module: [result]}}
+    results = copy.deepcopy(next(iter(sample["data"].values())))
+    for result in results:
+        result["本地集群信息"] = nodes
+    return {"code": sample["code"], "data": {request.module: results}}

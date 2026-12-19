@@ -1,0 +1,395 @@
+/* 系统画像（整合自 ruoyi）与容量工作台的外观融合层 */
+
+.wb-content.wb-content-profile {
+  padding: 0;
+  min-height: 0;
+}
+
+/* ---------- Element Plus 主题变量：对齐容量工作台配色 ---------- */
+.profile-page,
+.profile-cfg-dialog,
+.profile-json-dialog,
+.profile-topo-dialog {
+  --el-color-primary: #0b6f8e;
+  --el-color-primary-light-3: #3a93ab;
+  --el-color-primary-light-5: #6fb2c4;
+  --el-color-primary-light-7: #a9d1dc;
+  --el-color-primary-light-8: #c8e1e8;
+  --el-color-primary-light-9: #e6f2f5;
+  --el-color-primary-dark-2: #095a72;
+  --el-color-success: #2f8a6e;
+  --el-color-warning: #b57a2a;
+  --el-color-danger: #a4332b;
+  --el-color-info: #6f7e91;
+  --el-border-radius-base: 6px;
+  --el-border-color: #dce4ec;
+  --el-border-color-light: #e4ebf1;
+  --el-border-color-lighter: #edf2f6;
+  --el-fill-color-light: #f5f8fb;
+  --el-fill-color-blank: #ffffff;
+  --el-text-color-primary: #202f43;
+  --el-text-color-regular: #475569;
+  --el-text-color-secondary: #6f7e91;
+  --el-text-color-placeholder: #94a3b8;
+  --el-font-family:
+    "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --el-font-size-base: 12px;
+  --el-box-shadow-light: 0 8px 26px rgba(29, 54, 80, 0.08);
+}
+
+.profile-page {
+  font-family: var(--el-font-family);
+  color: var(--wb-ink, #202f43);
+}
+
+.profile-page *,
+.profile-cfg-dialog *,
+.profile-json-dialog *,
+.profile-topo-dialog * {
+  box-sizing: border-box;
+}
+
+/* ---------- 覆盖全局 button 样式对 Element Plus 按钮的影响 ---------- */
+.wb-shell .el-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 8px 15px;
+  border: 1px solid var(--el-border-color);
+  border-radius: var(--el-border-radius-base);
+  background: #fff;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.wb-shell .el-button:hover:not(:disabled) {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+}
+.wb-shell .el-button--small {
+  height: 26px;
+  padding: 5px 11px;
+  font-size: 11px;
+}
+.wb-shell .el-button--primary {
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  color: #fff;
+}
+.wb-shell .el-button--primary:hover:not(:disabled) {
+  background: var(--el-color-primary-dark-2);
+  border-color: var(--el-color-primary-dark-2);
+  color: #fff;
+}
+.wb-shell .el-button--primary.is-plain {
+  background: #fff;
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+}
+.wb-shell .el-button--primary.is-plain:hover:not(:disabled) {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+.wb-shell .el-button.is-round {
+  border-radius: 20px;
+}
+.wb-shell .el-button.is-disabled,
+.wb-shell .el-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Element Plus 表单 / 表格 / 折叠面板细节 ---------- */
+.profile-page .el-input__wrapper {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #dce4ec inset;
+  padding: 1px 10px;
+}
+.profile-page .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+.profile-page .el-input__inner {
+  color: #202f43;
+  font-size: 12px;
+}
+.profile-page .el-table {
+  --el-table-border-color: #e4ebf1;
+  --el-table-header-bg-color: #f5f8fb;
+  --el-table-header-text-color: #6f7e91;
+  --el-table-row-hover-bg-color: #f0f7fa;
+  --el-table-text-color: #33465c;
+  font-size: 12px;
+}
+.profile-page .el-table th.el-table__cell {
+  font-weight: 600;
+}
+.profile-page .el-collapse {
+  --el-collapse-border-color: transparent;
+  --el-collapse-header-bg-color: transparent;
+  --el-collapse-content-bg-color: transparent;
+}
+.profile-page .el-tag {
+  --el-tag-border-radius: 4px;
+}
+
+.el-dialog.profile-cfg-dialog,
+.el-dialog.profile-json-dialog,
+.el-dialog.profile-topo-dialog {
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(20, 44, 68, 0.18);
+}
+.el-dialog.profile-cfg-dialog .el-dialog__header,
+.el-dialog.profile-json-dialog .el-dialog__header,
+.el-dialog.profile-topo-dialog .el-dialog__header {
+  margin-right: 0;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid #edf2f6;
+}
+.el-dialog.profile-cfg-dialog .el-dialog__body,
+.el-dialog.profile-json-dialog .el-dialog__body,
+.el-dialog.profile-topo-dialog .el-dialog__body {
+  padding: 14px 18px 18px;
+}
+
+/* ---------- ruoyi 图标类名 → 单色符号（Element Plus 不带 el-icon-* 字体） ---------- */
+[class^="el-icon-"],
+[class*=" el-icon-"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.el-icon-search::before {
+  content: "⌕";
+  font-size: 1.15em;
+}
+.el-icon-monitor::before {
+  content: "▭";
+}
+.el-icon-info::before {
+  content: "ⓘ";
+}
+.el-icon-location-outline::before {
+  content: "⌖";
+}
+.el-icon-loading::before {
+  content: "◌";
+  animation: sp-icon-spin 0.9s linear infinite;
+}
+@keyframes sp-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.el-icon-document::before {
+  content: "▤";
+}
+.el-icon-refresh::before {
+  content: "↻";
+}
+.el-icon-view::before {
+  content: "◉";
+}
+.el-icon-warning-outline::before {
+  content: "⚠";
+}
+.el-icon-s-fold::before {
+  content: "⇤";
+}
+.el-icon-s-unfold::before {
+  content: "⇥";
+}
+.el-icon-download::before {
+  content: "⤓";
+}
+.el-icon-share::before {
+  content: "⇄";
+}
+.el-icon-refresh-left::before {
+  content: "↺";
+}
+.el-icon-full-screen::before {
+  content: "⤢";
+}
+.el-icon-document-copy::before {
+  content: "⧉";
+}
+.el-icon-close::before {
+  content: "✕";
+}
+.el-icon-menu::before {
+  content: "▦";
+}
+.el-icon-office-building::before {
+  content: "▥";
+}
+.el-icon-connection::before {
+  content: "⇄";
+}
+.el-icon-documentation::before {
+  content: "▤";
+}
+.el-icon-eye-open::before {
+  content: "◉";
+}
+.el-icon-upload::before {
+  content: "⤒";
+}
+.el-icon-upload2::before {
+  content: "⇧";
+}
+.el-icon-message::before {
+  content: "✉";
+}
+.el-icon-tickets::before {
+  content: "◈";
+}
+.el-icon-top-right::before {
+  content: "↗";
+}
+.el-icon-reading::before {
+  content: "▥";
+}
+.el-icon-cpu::before {
+  content: "⊞";
+}
+.el-icon-plus::before {
+  content: "+";
+}
+.el-icon-check::before {
+  content: "✓";
+}
+.el-icon-edit::before {
+  content: "✎";
+}
+.el-icon-arrow-left::before {
+  content: "←";
+}
+.el-icon-arrow-right::before {
+  content: "→";
+}
+.el-icon-refresh-right::before {
+  content: "↻";
+}
+.el-icon-user::before {
+  content: "◍";
+}
+.el-icon-document-add::before {
+  content: "▥";
+}
+.el-icon-chat-dot-square::before {
+  content: "▢";
+}
+.el-icon-s-promotion::before {
+  content: "➤";
+}
+.el-icon-finished::before {
+  content: "✓";
+}
+
+/* ---------- 轻量 JSON 查看器 ---------- */
+.sp-json {
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #33465c;
+}
+.sp-json.is-boxed {
+  border: 1px solid #dce4ec;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f8fafb;
+}
+.sp-json__children {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 16px;
+  border-left: 1px dashed #dbe4ec;
+  margin-left: 6px;
+}
+.sp-json__item {
+  margin: 0;
+  padding: 0;
+}
+.sp-json__row {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  min-height: 21px;
+}
+.sp-json__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 17px;
+  padding: 0;
+  margin-right: 1px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #7b8da0;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sp-json__toggle:hover:not(:disabled) {
+  background: #e6f2f5;
+  border-color: transparent;
+  color: #0b6f8e;
+}
+.sp-json__spacer {
+  display: inline-block;
+  width: 15px;
+  flex-shrink: 0;
+}
+.sp-json__key {
+  color: #0b6f8e;
+}
+.sp-json__colon {
+  color: #94a3b8;
+}
+.sp-json__brace,
+.sp-json__summary {
+  color: #6f7e91;
+}
+.sp-json__summary {
+  font-style: italic;
+  margin: 0 2px;
+}
+.sp-json__primitive {
+  color: #2f7d5c;
+}
+.sp-json__primitive.is-number {
+  color: #b5671d;
+}
+.sp-json__primitive.is-boolean {
+  color: #6a6fc2;
+}
+.sp-json__primitive.is-null {
+  color: #94a3b8;
+  font-style: italic;
+}
+.sp-json__close {
+  color: #6f7e91;
+  padding-left: 0;
+}

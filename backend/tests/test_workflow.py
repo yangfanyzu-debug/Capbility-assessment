@@ -110,8 +110,15 @@ def test_example_http_responses_flow_into_recommendation_and_curves(database):
     )
     worker.finish(capacity, body=capacity_response.json(), status=capacity_response.status_code)
     rows = service.detail(capacity["id"])["rows"]
-    assert rows and all(row["recommendation"]["CPU"] == "2c" for row in rows)
-    assert any(chart["valid_count"] > 0 for chart in service.detail(capacity["id"])["charts"])
+    assert rows and all(
+        assessment["recommendation"]["CPU"] == "2c"
+        for row in rows
+        for assessment in row["assessments"]
+    )
+    assert all(
+        any(chart["valid_count"] > 0 for chart in assessment["charts"])
+        for assessment in service.detail(capacity["id"])["assessments"]
+    )
     assert service.logs(capacity["id"])[0]["outcome"] == "success"
     assert service.batch_data(batch)["counts"]["success"] == 1
 
@@ -378,3 +385,19 @@ def test_database_release_is_idempotent(database):
     assert inspect(database).get_columns("cap_request_logs")
     with database.connect() as connection:
         assert schema.current_revision(connection) == schema.expected_revision()
+
+
+def test_multiple_capacity_results_share_one_job_and_keep_every_result(database):
+    batch = setup_cluster()
+    work = worker.claim()
+    first = CAPACITY["data"]["ES"][0]
+    second = {**first, "推荐规格": {"CPU": "8c", "内存": "16G", "磁盘": "80G"}}
+    worker.finish(work, body={"code": "0000", "data": {"ES": [first, second, first]}}, status=200)
+    data = service.batch_data(batch)
+    assert data["counts"]["success"] == 1 and not data["active"]
+    assert len(data["rows"]) == 2 and sum(row["count"] for row in data["rows"]) == 2
+    assert all(row["assessment_count"] == 3 for row in data["rows"])
+    detail = service.detail(work["id"])
+    assert [item["recommendation"]["CPU"] for item in detail["assessments"]] == ["2c", "8c", "2c"]
+    assert "3 条" in service.logs(work["id"])[0]["message"]
+    assert worker.claim() is None

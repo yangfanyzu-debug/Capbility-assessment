@@ -1,0 +1,209 @@
+/* 报告管理 / AI审核管理（整合自 ruoyi-cloud-ops）与容量工作台的外观融合层 */
+
+:root {
+  --el-color-primary: #0b6f8e;
+  --el-color-primary-light-3: #3a93ab;
+  --el-color-primary-light-5: #6fb2c4;
+  --el-color-primary-light-7: #a9d1dc;
+  --el-color-primary-light-8: #c8e1e8;
+  --el-color-primary-light-9: #e6f2f5;
+  --el-color-primary-dark-2: #095a72;
+  --el-color-success: #2f8a6e;
+  --el-color-warning: #b57a2a;
+  --el-color-danger: #a4332b;
+  --el-color-error: #a4332b;
+  --el-color-info: #6f7e91;
+  --el-border-radius-base: 6px;
+  --el-border-color: #dce4ec;
+  --el-border-color-light: #e4ebf1;
+  --el-border-color-lighter: #edf2f6;
+  --el-fill-color-light: #f5f8fb;
+  --el-fill-color-blank: #ffffff;
+  --el-text-color-primary: #202f43;
+  --el-text-color-regular: #475569;
+  --el-text-color-secondary: #6f7e91;
+  --el-text-color-placeholder: #94a3b8;
+  --el-font-family:
+    "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* ---------- 页面容器对齐容量工作台 ---------- */
+.wb-content > .report-page,
+.wb-content > .report-detail-page,
+.wb-content > .audit-config-page {
+  max-width: 1580px;
+  margin: 0 auto;
+  padding: 0;
+  background: transparent;
+}
+
+.report-page .filter-panel,
+.report-page .report-table,
+.report-detail-page .detail-header,
+.report-detail-page .version-summary,
+.report-detail-page .version-table {
+  border-color: #dce4ec;
+  border-radius: 12px;
+  box-shadow: 0 8px 26px rgba(29, 54, 80, 0.035);
+}
+
+.report-page .filter-panel {
+  border: 1px solid #dce4ec;
+  padding: 14px 16px 10px;
+}
+
+.report-page .report-table {
+  border: 1px solid #dce4ec;
+}
+
+.report-detail-page .detail-header {
+  border: 1px solid #dce4ec;
+}
+
+.report-detail-page .version-summary {
+  border: 1px solid #dce4ec;
+}
+
+.report-detail-page .version-table {
+  border: 1px solid #dce4ec;
+}
+
+.report-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+/* ---------- Element Plus 组件细节 ---------- */
+.wb-shell .el-button.is-text,
+.wb-shell .el-button.is-link,
+.wb-shell .el-button--text {
+  height: auto;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--el-color-primary);
+}
+
+.wb-shell .el-button.is-text:hover:not(:disabled),
+.wb-shell .el-button.is-link:hover:not(:disabled),
+.wb-shell .el-button--text:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--el-color-primary-dark-2);
+}
+
+.wb-content .el-table {
+  --el-table-border-color: #e4ebf1;
+  --el-table-header-bg-color: #f5f8fb;
+  --el-table-header-text-color: #6f7e91;
+  --el-table-row-hover-bg-color: #f0f7fa;
+  --el-table-text-color: #33465c;
+  font-size: 12px;
+}
+
+.wb-content .el-form-item__label {
+  color: #52616f;
+}
+
+.report-page .el-date-editor.el-input,
+.report-page .el-date-editor.el-input__wrapper {
+  width: 130px;
+}
+
+/* 弹窗（append-to-body，挂载在 body 下） */
+.el-dialog.report-detail-dialog,
+.el-dialog.audit-process-dialog,
+.audit-process-dialog,
+.report-detail-dialog {
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(20, 44, 68, 0.18);
+}
+
+.el-dialog.report-detail-dialog .el-dialog__header,
+.el-dialog.audit-process-dialog .el-dialog__header,
+.audit-process-dialog .el-dialog__header,
+.report-detail-dialog .el-dialog__header {
+  margin-right: 0;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid #edf2f6;
+}
+
+.el-dialog.report-detail-dialog .el-dialog__body,
+.el-dialog.audit-process-dialog .el-dialog__body,
+.audit-process-dialog .el-dialog__body,
+.report-detail-dialog .el-dialog__body {
+  padding: 14px 18px 18px;
+}
+
+.el-dialog.report-detail-dialog .el-dialog__footer,
+.el-dialog.audit-process-dialog .el-dialog__footer,
+.audit-process-dialog .el-dialog__footer,
+.report-detail-dialog .el-dialog__footer {
+  padding: 10px 18px 16px;
+  border-top: 1px solid #edf2f6;
+}
+
+/* 报告详情弹窗表格与卡片 */
+.report-detail-dialog .el-table {
+  --el-table-border-color: #e4ebf1;
+  --el-table-header-bg-color: #f5f8fb;
+  --el-table-header-text-color: #6f7e91;
+  --el-table-row-hover-bg-color: #f0f7fa;
+  font-size: 12px;
+}
+
+/* 上传区域 */
+.report-page .el-upload {
+  width: 100%;
+}
+
+.report-page .el-upload-dragger {
+  width: 100%;
+  padding: 22px 10px;
+  border-color: #cfe0e6;
+  border-radius: 10px;
+  background: #f8fbfc;
+}
+
+.report-page .el-upload-dragger:hover {
+  border-color: #0b6f8e;
+}
+
+/* AI 审核配置页 */
+.audit-config-page .prompt-panel {
+  padding: 4px 20px 20px;
+}
+
+.audit-config-page .el-tabs__item {
+  font-size: 13px;
+}
+
+.audit-config-page .prompt-heading strong {
+  color: #202f43;
+  font-size: 14px;
+}
+
+.audit-config-page .el-textarea__inner {
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+/* 审核过程弹窗里的图标（在 body 下） */
+.el-icon-cpu::before {
+  content: "⊞";
+}
+
+/* 全局 base.css 对原生 input 的 focus-visible 描边会叠加在 Element Plus 输入框内部，
+   造成输入框内出现第二层边框；统一交给 el-input__wrapper.is-focus 的边框处理 */
+.el-input__inner:focus-visible,
+.el-textarea__inner:focus-visible,
+.el-select__input:focus-visible,
+.wb-shell .el-input__inner:focus-visible,
+.wb-shell .el-textarea__inner:focus-visible,
+.wb-shell .el-select__input:focus-visible {
+  outline: none;
+}

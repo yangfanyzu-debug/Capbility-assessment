@@ -294,13 +294,16 @@ onMounted(async () => {
     if (currentTask.value?.active) void loadTask();
   }, 3000);
 });
-watch(() => props.active, (active) => {
-  if (!active || !initialized.value) return;
-  void refreshActivity();
-  if (currentRunId.value) void loadTask();
-  else if (currentBatchId.value) void loadBatch();
-  else void loadTasks();
-});
+watch(
+  () => props.active,
+  (active) => {
+    if (!active || !initialized.value) return;
+    void refreshActivity();
+    if (currentRunId.value) void loadTask();
+    else if (currentBatchId.value) void loadBatch();
+    else void loadTasks();
+  },
+);
 onBeforeUnmount(() => {
   window.clearInterval(timer);
   window.clearTimeout(searchTimer);
@@ -308,12 +311,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell embedded">
+  <div class="app-shell embedded assessment-console">
     <main>
       <header class="topbar">
-        <button class="brand-path" @click="backToTasks">
-          <b>Capacity Desk</b><span>/ 系统容量评估</span>
-        </button>
+        <div class="assessment-title">
+          <span class="assessment-symbol" aria-hidden="true">▤</span>
+          <h2>容量评估</h2>
+          <span class="assessment-context">系统与集群资源评估</span>
+        </div>
         <div class="button-row">
           <button v-if="currentRunId || currentBatchId" @click="backToTasks">
             任务中心</button
@@ -348,8 +353,13 @@ onBeforeUnmount(() => {
           ×
         </button>
       </div>
-      <div v-if="upstreamSource === 'sample'" class="notice" role="status">
-        当前连接示例接口，推荐规格和历史曲线仅供流程联调。
+      <div
+        v-if="upstreamSource === 'sample'"
+        class="sample-source"
+        role="status"
+      >
+        <span class="source-tag">示例数据</span
+        ><span>已连接示例接口，推荐规格与历史曲线仅供流程联调。</span>
       </div>
       <BatchSummary
         v-if="batch"
@@ -390,16 +400,17 @@ onBeforeUnmount(() => {
         v-else
         :tasks="tasks"
         :total="taskTotal"
-        :loading="tasksLoading"
+        :loading="tasksLoading || (!initialized && !error)"
         v-model:q="taskQuery"
         v-model:status="taskStatus"
         v-model:page="taskPage"
         @open="openTask"
         @refresh="loadTasks"
+        @create="pickerOpen = true"
       />
       <footer class="page-footer">
-        <span>系统 → 组件 → 集群</span
-        ><small>持久化存储 · MySQL</small>
+        <span>选择系统任务，逐层查看组件与集群结果</span
+        ><small>关闭页面后，评估仍在后台执行</small>
       </footer>
     </main>
     <SystemPicker

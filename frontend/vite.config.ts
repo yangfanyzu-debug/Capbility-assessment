@@ -8,6 +8,20 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [vue()],
     base: env.VITE_BASE || (command === "build" ? "/capacity-assessment/" : "/"),
-    server: { proxy: { "/api": "http://127.0.0.1:8100" } },
+    server: {
+      proxy: {
+        "/api": "http://127.0.0.1:8100",
+        // 报告管理后端（ruoyi-cloud-ops 网关），可用 VITE_REPORT_PROXY_TARGET 覆盖
+        "/report-management-api": {
+          target: env.VITE_REPORT_PROXY_TARGET || "http://127.0.0.1:8081",
+          changeOrigin: true,
+        },
+        // 画像 / 配置中心代理接口（/proxy/profile_center/*、/proxy/capacity_manager/*）
+        "/proxy": {
+          target: env.VITE_PROXY_TARGET || "http://127.0.0.1:8080",
+          changeOrigin: true,
+        },
+      },
+    },
   };
 });

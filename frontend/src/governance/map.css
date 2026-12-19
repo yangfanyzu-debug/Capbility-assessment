@@ -6,7 +6,7 @@
 .wb-map-page {
   display: block;
   max-width: 1580px;
-  font-family: "Noto Sans SC", sans-serif;
+  font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
 }
 .wb-map-summary {
   min-height: 76px;
@@ -25,8 +25,7 @@
   margin: 0 0 3px;
   color: #2f5d91 !important;
   font:
-    10px "DM Mono",
-    monospace;
+    10px "SFMono-Regular", Consolas, monospace;
   letter-spacing: 0.16em;
 }
 .wb-map-page .wb-map-summary h1 {
@@ -59,8 +58,7 @@
   margin-bottom: 2px;
   color: #223b5d;
   font:
-    700 18px "DM Mono",
-    monospace;
+    700 18px "SFMono-Regular", Consolas, monospace;
 }
 .wb-governance-map {
   overflow: auto;
@@ -115,8 +113,7 @@
   margin-top: 4px;
   color: #8b95a5;
   font:
-    7px "DM Mono",
-    monospace;
+    7px "SFMono-Regular", Consolas, monospace;
   letter-spacing: 0.08em;
 }
 .wb-map-group-grid {
@@ -189,10 +186,23 @@
   display: grid;
   place-items: center;
   font:
-    8px "DM Mono",
-    monospace;
+    8px "SFMono-Regular", Consolas, monospace;
   font-style: normal;
   box-shadow: 0 3px 7px rgba(47, 93, 145, 0.22);
+}
+/* 异常数量角标（expNo > 0）：右上角红色角标 + 卡片淡红提示 */
+.wb-map-page .wb-map-system em.wb-map-exp-badge {
+  background: #c0503f;
+  box-shadow: 0 3px 7px rgba(164, 51, 43, 0.28);
+}
+.wb-map-page .wb-map-system.has-exp {
+  border-color: #e8c9c2;
+  background: #fbf6f4;
+}
+.wb-map-page .wb-map-system.has-exp:hover {
+  border-color: #d9a79e;
+  background: #fff;
+  color: #7d2d22;
 }
 .wb-map-lane:nth-child(2) .wb-map-axis {
   background: #eef3f8;

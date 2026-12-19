@@ -1,8 +1,53 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { mapRows, systemByName } from "./model";
+import { getExpStatview } from "./map/api";
 
 const emit = defineEmits<{ openSystem: [id: string] }>();
+
+interface ExpStat {
+  expNo: number;
+  systemId: string;
+}
+
+// 以 system_name 为键聚合接口返回的异常数量（只用于 fixtures 中展示的 71 个系统）
+const expStats = ref<Record<string, ExpStat>>({});
+const statLoaded = ref(false);
+const statError = ref(false);
+
+onMounted(async () => {
+  try {
+    const rows = await getExpStatview();
+    const map: Record<string, ExpStat> = {};
+    rows.forEach((row) => {
+      const name = String(row?.system_name ?? "").trim();
+      const expNo = Number(row?.expNo) || 0;
+      if (!name) return;
+      const systemId = String(row?.systemId ?? "").trim();
+      const prev = map[name];
+      map[name] = {
+        expNo: (prev?.expNo || 0) + expNo,
+        systemId: prev?.systemId || systemId,
+      };
+    });
+    expStats.value = map;
+    statLoaded.value = true;
+  } catch {
+    statError.value = true;
+  }
+});
+
+function expOf(name: string) {
+  return expStats.value[name]?.expNo || 0;
+}
+
+// 点击跳转优先使用接口返回的真实系统英文标识（systemId），
+// 未匹配到接口数据时退回 fixtures 的 systemByName 逻辑
+function openSystem(name: string) {
+  const stat = expStats.value[name];
+  emit("openSystem", stat && stat.systemId ? stat.systemId : systemByName(name).id);
+}
+
 const systemCount = computed(() =>
   mapRows.reduce(
     (total, row) =>
@@ -10,14 +55,15 @@ const systemCount = computed(() =>
     0,
   ),
 );
-const signalCount = computed(() =>
+
+// 只汇总页面上 71 个系统匹配到的异常数量，忽略接口里多出来的系统
+const totalExp = computed(() =>
   mapRows.reduce(
     (total, row) =>
       total +
       row.groups.reduce(
         (sum, group) =>
-          sum +
-          group.items.reduce((count, [, signals]) => count + (signals || 0), 0),
+          sum + group.items.reduce((count, [name]) => count + expOf(name), 0),
         0,
       ),
     0,
@@ -40,7 +86,8 @@ const signalCount = computed(() =>
           ><b>{{ systemCount }}</b> 系统</span
         >
         <span
-          ><b>{{ signalCount }}</b> 待治理信号</span
+          :title="statError ? '异常数量获取失败，请稍后重试' : ''"
+          ><b>{{ statLoaded ? totalExp : "—" }}</b> 异常数量</span
         >
         <span><b>3</b> 治理视角</span>
       </div>
@@ -80,13 +127,19 @@ const signalCount = computed(() =>
             <h2>{{ group.name }}</h2>
             <div class="wb-map-system-grid">
               <button
-                v-for="[name, count] in group.items"
+                v-for="[name] in group.items"
                 :key="name"
                 class="wb-map-system"
-                @click="emit('openSystem', systemByName(name).id)"
+                :class="{ 'has-exp': expOf(name) > 0 }"
+                @click="openSystem(name)"
               >
                 <span>{{ name }}</span>
-                <em v-if="count">{{ count }}</em>
+                <em
+                  v-if="expOf(name) > 0"
+                  class="wb-map-exp-badge"
+                  :title="`异常数量：${expOf(name)}`"
+                  >{{ expOf(name) }}</em
+                >
               </button>
             </div>
           </section>

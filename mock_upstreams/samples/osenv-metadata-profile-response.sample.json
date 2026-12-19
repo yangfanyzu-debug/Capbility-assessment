@@ -1352,6 +1352,7 @@
     },
     "链路": [
       {
+        "desc": "26.124.12.121:8180;26.124.12.111:8180",
         "fnode": "dasp_ht_haproxy_4",
         "snode": "dasp-azkaban-mgr-4d86"
       },
