@@ -172,7 +172,18 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 - 接口保持 `/report-management-api/**` 原路径（`api/report.js`、`api/auditPrompt.js`）；Vite 开发代理默认转发到 `http://127.0.0.1:8081`（可用 `VITE_REPORT_PROXY_TARGET` 覆盖），生产环境由 Nginx 将 `/report-management-api/` 反代到若依网关；如需额外前缀可设置 `VITE_REPORT_API_BASE`。若浏览器存在若依登录 Cookie `Admin-Token` 会自动携带 Authorization。
 - 新增依赖 `@vue-office/docx` 用于 DOCX 预览；Element Plus 全局主题色统一为容量工作台青蓝色（`report-theme.css`）。
 
-## 系统总览异常角标
+## 系统总览（四视角新版）
+
+系统总览现由 `frontend/src/governance/SystemOverview.vue` 渲染（旧三视角页面保留在 `GovernanceMap.vue`，未删除），按「视角 → 模块 → 系统」展示，视角共四个：用户视角、平台视角、职能视角、大数据视角。
+
+- 模块与系统清单在 `frontend/src/governance/map/overview-config.ts`：已配置用户视角（14 个模块、48 个系统，单列）、平台视角（7 个模块、43 个系统，前四个为 `columns: 2` 双列模块，后三个为单列）、职能视角（12 个模块、60 个系统，全部单列）、大数据视角（7 个模块、46 个系统，全部单列且 `size: "md"` 略宽模块）；模块不显示标题，只按列展示系统卡片（配置中的 `name` 仅作内部标识与无障碍文案）。
+- 系统 `system_id` 来自 `frontend/src/governance/map/res.js`，由 `map/resSystems.ts` 按 `system_name`（忽略空格）匹配；用户视角 48 个、平台视角 43 个系统均已匹配（平台视角补充了 S日志云平台 LCP、S应用级服务监控 PM、T项目管理工具 PMT、S测试管理和分析工具 SAM、S文件传输平台 FSFT、S信运链系统 LKBC、S服务总线 SBCC、S分布式数据库 DDB、S云存储平台 DATABOX、S中间件管控系统 MDW、S云服务平台 CP、S AI应用原生开发平台 AIAP、S设计管理和分析工具 CCAS）。职能视角补充了 S机器人自动化 RPA、S卡产品服务系统 CPS、S信用卡中心档案管理系统 ARC、S培训内控管理系统 ICTMS、S IT外包管理系统 TOMS、S云计算运维平台 DCOS、T分中心座机录音系统 UAP，并按 res.js 修正了 5 个名称笔误（S参数管理系统→S参数管理平台、S点子审批系统→S电子审批系统、S授信管理系统→S授信业务管理系统、S手心欺诈风险防控系统→S授信欺诈风险防控系统、T策略网络优化→T网络策略优化）；大数据视角补充了 CBP、CAAP、HDP、HDPARCH 以及 SKYLENS、CAS、MDMS、VDSP、ASTRO、DICAS、AUTOML、DIGA、PARB、CKG、CEPS、MDM、MSFL、CTS、ODS、FDMS、ADM、RDM、CDM、SDM、XDWS、PPC、CRRS、RTMD、RE、USE、HDMS、RCCD、UDM。四个视角共 197 个系统全部匹配到 system_id。
+- 展示规则：单列模块 4 格（不超过 4 个全部展示，超过 4 个展示前 3 个 + 第 4 个“……”）；双列模块 2×4 = 8 格（不超过 8 个全部展示，超过 8 个展示前 6 个 + 末行整行“……”）。鼠标悬浮 / 聚焦“……”弹出该模块全部系统。系统按异常数量降序稳定排序后再截取，保证有异常的系统优先排到外面；“……”上的角标为被省略系统的异常数之和。卡片内名称超出时显示省略号，悬浮通过 `title` 显示完整系统名。
+- 异常数量仍调用 `POST /proxy/capacity_manager/cap/exp/statview`（`map/api.js`，`USE_MOCK` 当前为 `true` 使用 13 条示例异常数据便于演示角标与排序效果，接真实接口时改回 `false`），按 `system_name` 聚合（`systemId` 兜底）；点击系统跳转系统画像时携带 res.js 的 `system_id`。
+- 页面布局：去掉原顶部 `wb-map-summary` 汇总卡，系统 / 模块 / 异常数量 / 治理视角四项指标移到 `wb-header` 右侧（`SystemOverview` 通过 `statsChange` 事件同步给 `App.vue`）；内容区锁定为 `calc(100vh - 56px)` 且 `overflow: hidden`，四个视角行按剩余高度均分、模块可收缩，1920×1080 / 1440×900 / 1366×768 下均无滚动条且不裁切；视角栏图标缩小到 24px（矮屏 20px），视角名竖排；每个视角行是独立圆角卡片并带各自主题色，模块盒与系统卡片按 8 套低饱和色调（`so-tone-1…8`）循环着色，异常系统为浅红底 + 红色角标；悬浮“……”的弹层通过 Teleport 挂到 body 避免被裁切；系统总览页隐藏右下角“演示记录”悬浮按钮。
+- 样式在 `governance/system-overview.css`（覆盖 `map.css` 的外壳样式，保留旧页面不受影响）。
+
+## 系统总览异常角标（旧版）
 
 系统总览的三视角布局（用户 / 平台 / 职能，共 71 个系统）仍由 `frontend/src/governance/fixtures.json` 的 `governanceMapRows` 绘制；页面挂载时调用 `POST /proxy/capacity_manager/cap/exp/statview` 获取各系统异常数量：
 

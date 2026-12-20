@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import AssessmentView from "./components/AssessmentView.vue";
-import GovernanceMap from "./governance/GovernanceMap.vue";
+import SystemOverview from "./governance/SystemOverview.vue";
+import type { OverviewStats } from "./governance/SystemOverview.vue";
 import GovernanceRules from "./governance/GovernanceRules.vue";
 import MyGovernance from "./governance/MyGovernance.vue";
 import ResourceApplication from "./governance/ResourceApplication.vue";
@@ -141,6 +142,14 @@ const scalingVisited = ref(page.value === "scaling");
 const dailyVisited = ref(page.value === "daily");
 const selectedSystemId = ref("payment");
 const focusCluster = ref("");
+const mapStats = ref<OverviewStats>({
+  systems: 0,
+  modules: 0,
+  exp: 0,
+  views: 0,
+  expLoaded: false,
+  expError: false,
+});
 const navQuery = ref("");
 const drawerOpen = ref(false);
 const agentDraft = ref("");
@@ -284,7 +293,17 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
           <small>CAPACITY WORKBENCH</small
           ><strong>{{ pageNames[page] }}</strong>
         </div>
-        <span class="wb-header-source">{{
+        <div v-if="page === 'map'" class="wb-header-stats" aria-label="系统总览指标">
+          <span><b>{{ mapStats.systems }}</b> 系统</span>
+          <span><b>{{ mapStats.modules }}</b> 模块</span>
+          <span
+            :class="{ 'is-exp': mapStats.exp > 0 }"
+            :title="mapStats.expError ? '异常数量获取失败，请稍后重试' : ''"
+            ><b>{{ mapStats.expLoaded ? mapStats.exp : "—" }}</b> 异常数量</span
+          >
+          <span><b>{{ mapStats.views }}</b> 治理视角</span>
+        </div>
+        <span v-else class="wb-header-source">{{
           page === "assessment"
             ? "容量评估 · 当前数据"
             : page === "profile"
@@ -293,9 +312,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
                 : "系统画像 · 当前数据"
               : ["reports", "audit-prompts", "report-detail", "scaling", "daily"].includes(page)
                 ? "报告管理 · 接口数据"
-                : page === "map"
-                  ? "系统总览 · 实时异常"
-                  : "治理演示数据"
+                : "治理演示数据"
         }}</span>
       </header>
       <div
@@ -310,7 +327,11 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
         :role="page === 'assessment' ? undefined : 'main'"
         tabindex="-1"
       >
-        <GovernanceMap v-show="page === 'map'" @open-system="openSystem" />
+        <SystemOverview
+          v-show="page === 'map'"
+          @open-system="openSystem"
+          @stats-change="mapStats = $event"
+        />
         <MyGovernance
           v-show="page === 'overview'"
           :system-id="selectedSystemId"
@@ -346,7 +367,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
     </div>
 
     <button
-      v-if="page !== 'assessment'"
+      v-if="page !== 'assessment' && page !== 'map'"
       class="wb-agent-button"
       aria-label="打开演示工作记录"
       @click="drawerOpen = true"

@@ -7,6 +7,7 @@
 @import "./styles/hierarchy.css";
 @import "./governance/shell.css";
 @import "./governance/map.css";
+@import "./governance/system-overview.css";
 @import "./governance/overview.css";
 @import "./governance/modal.css";
 @import "./governance/rules.css";
