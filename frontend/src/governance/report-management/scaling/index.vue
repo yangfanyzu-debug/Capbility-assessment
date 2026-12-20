@@ -12,7 +12,7 @@
           class="cb-search__input"
           type="text"
           :disabled="loading"
-          placeholder="输入系统 ID 查询缩扩容分析，如 PAY"
+          placeholder="输入系统 ID 查询扩缩容分析，如 PAY"
           @keyup.enter="handleSearch"
         />
         <button class="cb-search__btn" type="button" :disabled="loading" @click="handleSearch">
@@ -64,7 +64,7 @@
           <path d="M4 17.5V12m5 5.5V8m5 9.5V5m5 12.5v-7" />
         </svg>
       </span>
-      <h3>{{ searched ? '该系统暂无缩扩容分析数据' : '输入系统 ID 开始查询' }}</h3>
+      <h3>{{ searched ? '该系统暂无扩缩容分析数据' : '输入系统 ID 开始查询' }}</h3>
       <p>
         {{
           searched

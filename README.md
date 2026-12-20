@@ -181,9 +181,9 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
 - 点击系统跳转系统画像时，优先使用接口返回的真实 `systemId`（系统英文标识）作为 `systemId` 查询画像；未匹配到接口数据时退回 `systemByName(name).id`（fixtures.systems 中已登记的系统用其 `id`，其余为哈希生成的 `map-xxx`）。
 - **Mock 开关**：`frontend/src/governance/map/api.js` 顶部 `USE_MOCK`（默认 `false` 走真实接口；改为 `true` 使用本地示例异常数据）。接口路径不带前缀，直接请求 `/proxy/capacity_manager/cap/exp/statview`，可选 `VITE_PROXY_API_BASE` 覆盖前缀。
 
-## 报告管理 / 缩扩容
+## 报告管理 / 扩缩容报表
 
-“报告管理”菜单下新增二级菜单“缩扩容”（`#scaling`），页面基于 RuoYi-Vue `capacityBrief` 复制扩展，代码位于 `frontend/src/governance/report-management/scaling/`（`index.vue`、`ClusterPanel.vue`、`api.js`）。
+“报告管理”菜单下的二级菜单“扩缩容报表”（`#scaling`，原“缩扩容”）页面基于 RuoYi-Vue `capacityBrief` 复制扩展，代码位于 `frontend/src/governance/report-management/scaling/`（`index.vue`、`ClusterPanel.vue`、`api.js`）。
 
 - 接口：`POST /proxy/capacity_manager/cap/deepanalyze`，请求体 `{ systemId }`，成功码支持 `200 / '200' / '0000'`；接口路径无前缀，可用 `VITE_PROXY_API_BASE` 覆盖。
 - **Mock 开关**：`scaling/api.js` 顶部 `USE_MOCK`（默认 `false` 走真实接口；改为 `true` 使用内置示例数据，含巡检数据 / 使用率标识 / 集群组名）。
@@ -192,3 +192,12 @@ frontend/src/governance/  治理菜单 Vue 组件、演示数据和样式
   - **集群组名**：顶部信息 chip。
   - **参照集群巡检数据**：按节点 IP 展示 CPU 使用率（均值/峰值/P99/P97）、内存使用率（均值/峰值/P99）、存储使用率（使用率/可用/总量），悬浮可查看接口返回的全部统计项（含最小/最大/code）。
 - 新增依赖 `echarts@^4.9.0`（与页面一致，ECharts 实例使用 `markRaw`）。
+
+## 报告管理 / 日报管理
+
+“报告管理”菜单下新增二级菜单“日报管理”（`#daily`），代码位于 `frontend/src/governance/report-management/daily/`（`index.vue`、`ClusterReport.vue`、`api.js`）。
+
+- 接口：`POST /proxy/capacity_manager/cap/basicanalyze`，请求体 `{ systemId }`，成功码支持 `200 / '200' / '0000'`；接口路径无前缀，可用 `VITE_PROXY_API_BASE` 覆盖。
+- 返回结构与扩缩容报表（`deepanalyze`）相近，但集群对象不含 `数据`（历史曲线）、`算法` 与 `推荐规格`，也没有顶层 `pm / total / vm` 汇总；页面所需的主机数、物理机/虚拟机、资源合计、状态分布均由前端按集群对象计算。
+- 页面版式：报头左侧为四项汇总指标与状态分布环图，右侧仅展示描述文字（系统、报告日期、生成时间与自动摘要，不展示大标题）；主体采用与扩缩容报表一致的组件分组手风琴，默认仅展开第一个模块，支持一键展开 / 一键收起，组内按参照集群切换页签，详情展示当前集群资源、参照集群巡检节点水位卡（均值进度条 + 峰值刻度，悬浮查看全部统计项）及本地集群主机表。
+- **Mock 开关**：`daily/api.js` 顶部 `USE_MOCK`（当前 `true` 使用与 basicanalyze 结构一致的示例数据；改为 `false` 走真实接口）。

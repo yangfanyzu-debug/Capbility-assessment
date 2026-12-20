@@ -1,5 +1,5 @@
 /**
- * 缩扩容分析接口（基于 RuoYi-Vue capacityBrief 页面扩展）
+ * 扩缩容分析接口（基于 RuoYi-Vue capacityBrief 页面扩展）
  *
  * 接口：POST /proxy/capacity_manager/cap/deepanalyze
  * 入参：{ systemId }
@@ -98,7 +98,7 @@ const MOCK_DATA = {
 };
 
 /**
- * 查询指定系统的缩扩容分析数据
+ * 查询指定系统的扩缩容分析数据
  * @param {String} systemId 系统 ID
  * @returns {Promise<Object>} 原始返回（用 pickPayload 取载荷）
  */
@@ -125,7 +125,7 @@ export function getDeepAnalyze(systemId) {
     }
     if (body && typeof body === "object" && body.code !== undefined) {
       if (!SUCCESS_CODES.includes(body.code)) {
-        throw new Error(body.msg || "查询缩扩容分析失败");
+        throw new Error(body.msg || "查询扩缩容分析失败");
       }
     }
     return body;
