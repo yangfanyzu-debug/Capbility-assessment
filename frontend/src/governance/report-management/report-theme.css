@@ -31,8 +31,8 @@
 .wb-content > .report-page,
 .wb-content > .report-detail-page,
 .wb-content > .audit-config-page {
-  max-width: 1580px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding: 0;
   background: transparent;
 }

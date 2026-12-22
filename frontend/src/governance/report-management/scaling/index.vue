@@ -563,8 +563,8 @@ export default {
   --cb-line-2: #eef2f8;
 
   min-height: 0;
-  max-width: 1580px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding: 0;
   box-sizing: border-box;
   background: transparent;

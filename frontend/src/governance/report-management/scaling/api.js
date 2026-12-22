@@ -15,7 +15,7 @@
  *   false → 请求真实后端 POST /proxy/capacity_manager/cap/deepanalyze
  * ==================================================================
  */
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 const PROXY_API_BASE = (import.meta.env.VITE_PROXY_API_BASE || "").replace(/\/+$/, "");
 const SUCCESS_CODES = [200, "200", "0000"];

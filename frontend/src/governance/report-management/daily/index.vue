@@ -443,8 +443,8 @@ export default {
   --mr-line: #e4ebf1;
   --mr-soft: #f5f8fb;
 
-  max-width: 1580px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding: 0;
   box-sizing: border-box;
   font-variant-numeric: tabular-nums;

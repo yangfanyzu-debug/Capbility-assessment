@@ -43,7 +43,11 @@
   .wb-nav-item {
     width: auto;
     white-space: nowrap;
+    margin: 0;
     padding: 8px 10px !important;
+  }
+  .wb-nav-item.active::before {
+    display: none;
   }
   .wb-header {
     padding: 8px 16px;
@@ -52,7 +56,7 @@
     display: none;
   }
   .wb-content {
-    padding: 16px 14px 44px;
+    padding: 10px;
   }
   .wb-content-assessment {
     padding: 0;

@@ -59,31 +59,95 @@ const pageNames: Record<Page, string> = {
 };
 const navGroups: {
   label: string;
-  items: { id: Page; label: string; glyph: string }[];
+  items: { id: Page; label: string; icon: string[] }[];
 }[] = [
-  { label: "", items: [{ id: "map", label: "系统总览", glyph: "▦" }] },
+  {
+    label: "",
+    items: [
+      {
+        id: "map",
+        label: "系统总览",
+        icon: ["M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z"],
+      },
+    ],
+  },
   {
     label: "存量治理",
     items: [
-      { id: "overview", label: "我的治理", glyph: "☷" },
-      { id: "profile", label: "系统画像", glyph: "◇" },
-      { id: "knowledge", label: "治理规则", glyph: "▥" },
+      {
+        id: "overview",
+        label: "我的治理",
+        icon: ["M4 6h2M4 12h2M4 18h2", "M9 6h11M9 12h11M9 18h11"],
+      },
+      {
+        id: "profile",
+        label: "系统画像",
+        icon: [
+          "M12 3l8 4.5-8 4.5-8-4.5L12 3z",
+          "M4 12l8 4.5 8-4.5",
+          "M4 16.5L12 21l8-4.5",
+        ],
+      },
+      {
+        id: "knowledge",
+        label: "治理规则",
+        icon: ["M5 4h10a3 3 0 013 3v13H8a3 3 0 01-3-3V4z", "M5 17a3 3 0 013-3h10"],
+      },
     ],
   },
   {
     label: "增量管控",
     items: [
-      { id: "simulate", label: "资源申请", glyph: "♧" },
-      { id: "assessment", label: "容量评估", glyph: "▤" },
+      {
+        id: "simulate",
+        label: "资源申请",
+        icon: [
+          "M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z",
+          "M14 3v5h5",
+          "M12 12v6M9 15h6",
+        ],
+      },
+      {
+        id: "assessment",
+        label: "容量评估",
+        icon: ["M5 20v-7M12 20V4M19 20v-11", "M3 20h18"],
+      },
     ],
   },
   {
     label: "报告管理",
     items: [
-      { id: "reports", label: "报告管理", glyph: "▤" },
-      { id: "audit-prompts", label: "AI审核管理", glyph: "✦" },
-      { id: "scaling", label: "扩缩容报表", glyph: "⇅" },
-      { id: "daily", label: "日报管理", glyph: "◫" },
+      {
+        id: "reports",
+        label: "报告管理",
+        icon: [
+          "M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z",
+          "M14 3v5h5",
+          "M9 13h6M9 17h4",
+        ],
+      },
+      {
+        id: "audit-prompts",
+        label: "AI审核管理",
+        icon: [
+          "M11 3l1.7 4.5L17 9.2l-4.3 1.7L11 15.4l-1.7-4.5L5 9.2l4.3-1.7L11 3z",
+          "M18.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z",
+        ],
+      },
+      {
+        id: "scaling",
+        label: "扩缩容报表",
+        icon: ["M8 4v16M8 4L4 8M8 4l4 4", "M16 20V4M16 20l-4-4M16 20l4-4"],
+      },
+      {
+        id: "daily",
+        label: "日报管理",
+        icon: [
+          "M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z",
+          "M4 10h16M8 3v4M16 3v4",
+          "M8 14h3M8 17h6",
+        ],
+      },
     ],
   },
 ];
@@ -232,11 +296,34 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
     >
     <aside class="wb-sidebar">
       <button class="wb-brand" @click="setPage('map')">
-        <span class="wb-brand-symbol">◉</span
-        ><span><strong>CAPACITY</strong><small>WORKBENCH</small></span>
+        <span class="wb-brand-symbol" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 16a8 8 0 1 1 16 0" />
+            <path d="M12 16l4.2-5.2" />
+            <circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span><strong>CAPACITY</strong><small>WORKBENCH</small></span>
       </button>
       <label class="wb-nav-search"
-        ><span>⌕</span
+        ><span class="wb-nav-search-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+          >
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4.5 4.5" />
+          </svg> </span
         ><input
           v-model="navQuery"
           type="search"
@@ -276,8 +363,19 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", syncHash));
             "
             @click="setPage(item.id)"
           >
-            <span class="wb-nav-glyph">{{ item.glyph }}</span
-            >{{ item.label }}
+            <span class="wb-nav-glyph" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path v-for="d in item.icon" :key="d" :d="d" />
+              </svg>
+            </span>
+            <span class="wb-nav-label">{{ item.label }}</span>
           </button>
         </section>
       </nav>

@@ -3418,7 +3418,7 @@ $stat-colors: (
 
 /* ============ 页面整体：一屏内，仅主机列表内部滚动 ============ */
 .profile-page {
-  padding: 20px clamp(20px, 3vw, 44px) 24px;
+  padding: 10px;
   /* 高度拉满容量工作台内容区（视口 - 顶部 header 56px） */
   height: calc(100vh - 56px);
   min-height: 620px;

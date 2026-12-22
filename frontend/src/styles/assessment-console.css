@@ -1,23 +1,28 @@
 /* Capacity assessment: compact controls and aligned task rows, scoped to this menu. */
 .assessment-console {
   font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-  --accent: #176b62;
+  --accent: #0b6f8e;
   --accent-ink: #fff;
-  --ok: #176b62;
-  --line: #dfe5e6;
-  --line-2: #f0f4f3;
-  --ink: #243631;
-  --ink-2: #64756f;
-  --ink-3: #9aa8a2;
+  --ok: #0b6f8e;
+  --line: #dce4ec;
+  --line-2: #f0f4f8;
+  --ink: #202f43;
+  --ink-2: #5f6f82;
+  --ink-3: #93a1b3;
 }
 .assessment-console main {
-  padding: 0 24px 28px;
+  padding: 10px;
 }
 .assessment-console .topbar {
   height: auto;
-  min-height: 70px;
+  min-height: 60px;
   gap: 16px;
-  border: 0;
+  margin-bottom: 12px;
+  padding: 10px 18px;
+  border: 1px solid #dfe6ef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(28, 52, 84, 0.05);
 }
 .assessment-title {
   display: flex;
@@ -43,8 +48,8 @@
   border-radius: 5px;
 }
 .assessment-console button.primary:hover:not(:disabled) {
-  background: #10554e;
-  border-color: #10554e;
+  background: #075972;
+  border-color: #075972;
 }
 .assessment-console .sample-source {
   display: flex;
@@ -465,7 +470,7 @@
 }
 @media (max-width: 620px) {
   .assessment-console main {
-    padding: 0 12px 20px;
+    padding: 10px;
   }
   .task-toolbar {
     padding: 14px;

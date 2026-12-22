@@ -34,10 +34,10 @@
   color: #c0503f;
 }
 
-/* 页面铺满一屏：贴近左侧菜单、右侧贴边、无滚动条 */
+/* 页面铺满一屏：四边统一 10px 间距、无滚动条 */
 .wb-content.wb-content-map {
   height: calc(100vh - 56px);
-  padding: 10px 0 10px 10px;
+  padding: 10px;
   overflow: hidden;
   background: linear-gradient(160deg, #f2f6fb 0, #e8eef6 55%, #e3eaf3 100%);
 }

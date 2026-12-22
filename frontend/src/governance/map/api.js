@@ -11,7 +11,7 @@
  *   false → 请求真实后端 POST /proxy/capacity_manager/cap/exp/statview
  * ==================================================================
  */
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 // 接口路径不带任何前缀（由 Nginx 直接反代 /proxy/**）；如需前缀可设置 VITE_PROXY_API_BASE
 const PROXY_API_BASE = (import.meta.env.VITE_PROXY_API_BASE || "").replace(
