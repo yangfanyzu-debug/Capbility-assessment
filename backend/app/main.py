@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from . import config, db, service, overview, schema
 from .config import CreateBatch
+from .capacity_results import export_assessment_value
 
 
 @asynccontextmanager
@@ -117,7 +118,7 @@ def logs(job_id: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1,
 
 
 def safe_cell(value):
-    value = str(value or "")
+    value = str(value if value is not None else "")
     if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
         value = "'" + value
     return value
@@ -180,10 +181,13 @@ def export(
                 "模式",
                 "来源执行",
                 "历史来源",
+                "当前集群机器数（台）",
+                "当前集群CPU总核数",
+                "当前集群内存总量（GB）",
+                "当前集群磁盘总容量（GB）",
             ]
         )
         for row in result["rows"]:
-            spec = row["recommendation"]
             writer.writerow(
                 [
                     safe_cell(x)
@@ -194,19 +198,24 @@ def export(
                         row["module"],
                         row["cluster"],
                         str(row["count"]),
-                        spec.get("CPU"),
-                        spec.get("内存"),
-                        spec.get("磁盘"),
+                        *[
+                            export_assessment_value(row, "recommendation", key)
+                            for key in ("CPU", "内存", "磁盘")
+                        ],
                         row["status"],
                         "; ".join([row["note"], *row["warnings"]]),
                         format_time(row["evaluated_at"]),
                         *[
-                            row["last_dates"].get(k)
+                            export_assessment_value(row, "last_dates", k)
                             for k in ("CPU使用率", "内存使用率", "Filesystem space available")
                         ],
                         row["mode"],
                         row["job_id"],
                         row["origin_job_id"],
+                        *[
+                            export_assessment_value(row, "current_resources", key)
+                            for key in ("Total", "cpu", "memory", "disk")
+                        ],
                     ]
                 ]
             )

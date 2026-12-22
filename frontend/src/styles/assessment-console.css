@@ -1,0 +1,556 @@
+/* Capacity assessment: compact controls and aligned task rows, scoped to this menu. */
+.assessment-console {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  --accent: #0b6f8e;
+  --accent-ink: #fff;
+  --ok: #0b6f8e;
+  --line: #dce4ec;
+  --line-2: #f0f4f8;
+  --ink: #202f43;
+  --ink-2: #5f6f82;
+  --ink-3: #93a1b3;
+}
+.assessment-console main {
+  padding: 10px;
+}
+.assessment-console .topbar {
+  height: auto;
+  min-height: 60px;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 10px 18px;
+  border: 1px solid #dfe6ef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(28, 52, 84, 0.05);
+}
+.assessment-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.assessment-title h2 {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.assessment-symbol {
+  color: var(--accent);
+  font-size: 20px;
+}
+.assessment-context {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.assessment-console button {
+  min-height: 32px;
+  border-radius: 5px;
+}
+.assessment-console button.primary:hover:not(:disabled) {
+  background: #075972;
+  border-color: #075972;
+}
+.assessment-console .sample-source {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  margin-bottom: 18px;
+  color: #7d6a3c;
+  background: #faf7ee;
+  border: 1px solid #eee6cf;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.source-tag {
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid #dfd3b2;
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.task-center {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.task-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 20px 14px;
+}
+.task-section-title,
+.task-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.task-section-title h1 {
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.task-total {
+  font-size: 11px;
+  color: var(--ink-2);
+  background: var(--line-2);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.refresh-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.refresh-hint i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.task-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.task-status-tabs {
+  display: flex;
+  gap: 18px;
+  align-self: stretch;
+}
+.assessment-console .task-status-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 12px 0;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.assessment-console .task-status-tabs button.selected {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.task-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  background: #fafcfb;
+  border-radius: 5px;
+  padding: 0 9px;
+  margin-bottom: 8px;
+  width: 230px;
+}
+.task-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.assessment-console .task-search input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 7px 0;
+  font-size: 12px;
+  outline: none;
+}
+.task-search .text-button {
+  padding: 0;
+  min-height: 20px;
+}
+.task-filter-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 11px;
+  background: #fafcfb;
+}
+.task-filter-summary button {
+  font-size: 11px;
+  min-height: 24px;
+  color: var(--accent);
+}
+.task-columns,
+.assessment-console .system-task {
+  display: grid;
+  grid-template-columns:
+    minmax(190px, 1.5fr) minmax(110px, 0.8fr) minmax(125px, 1fr)
+    minmax(145px, 1fr) 140px;
+  column-gap: 18px;
+}
+.task-columns {
+  padding: 10px 20px;
+  color: var(--ink-2);
+  font-size: 11px;
+  background: #f8faf9;
+  border-bottom: 1px solid var(--line);
+}
+.assessment-console .task-list {
+  border: 0;
+}
+.assessment-console .system-task {
+  padding: 18px 20px;
+  min-height: 94px;
+  transition: background 0.15s;
+}
+.assessment-console .system-task:hover:not(:disabled) {
+  background: #f5f9f7;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.assessment-console .task-identity {
+  gap: 10px;
+}
+.assessment-console .task-identity > span:last-child {
+  min-width: 0;
+}
+.assessment-console .system-mark {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #dce7e0;
+  background: #edf4ef;
+  color: var(--accent);
+  border-radius: 7px;
+}
+.assessment-console .task-identity b {
+  font-size: 13px;
+  display: inline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.assessment-console .task-identity .task-sample {
+  display: inline-block;
+  font-size: 10px;
+  margin: 0 0 0 5px;
+  background: #f4f1e8;
+  color: #8b784b;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.assessment-console .task-stage > small {
+  display: none;
+}
+.assessment-console .task-stage b {
+  font-size: 12px;
+  font-weight: 400;
+}
+.assessment-console .task-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  max-width: 155px;
+}
+.assessment-console .task-progress > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assessment-console .task-progress small {
+  margin: 0;
+  font-size: 10px;
+}
+.assessment-console progress {
+  height: 4px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.assessment-console .task-counts {
+  gap: 13px;
+  font-size: 10px;
+}
+.assessment-console .task-counts b {
+  font-size: 13px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.assessment-console .task-counts > span:nth-child(2) b {
+  color: var(--warn);
+}
+.assessment-console .task-tail {
+  gap: 4px;
+}
+.assessment-console .task-tail > b {
+  font-size: 15px;
+}
+.assessment-console .task-tail small {
+  font-size: 10px;
+}
+.assessment-console .task-empty {
+  min-height: 250px;
+  border: 0;
+  gap: 10px;
+  background: white;
+}
+.assessment-console .task-empty b {
+  font-size: 14px;
+}
+.assessment-console .task-empty span {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.assessment-console .task-empty button {
+  margin-top: 6px;
+}
+.assessment-console .pagination {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.assessment-console .page-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 0;
+  border: 0;
+  font-size: 11px;
+}
+.assessment-console .page-footer small {
+  font-size: 11px;
+}
+.assessment-console .drill-breadcrumb {
+  padding: 0 0 12px;
+}
+.system-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 18px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px 6px 0 0;
+}
+.system-heading h1 {
+  font-size: 19px;
+  line-height: 1.5;
+}
+.system-heading .system-title {
+  gap: 12px;
+}
+.system-heading .system-mark.large {
+  width: 40px;
+  height: 40px;
+  font-size: 13px;
+}
+.system-heading .system-run-id {
+  font-size: 10px;
+  color: var(--ink-2);
+}
+.system-heading .system-title p:last-child {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.assessment-console .stage-track {
+  padding: 14px 18px;
+  background: white;
+  border: 1px solid var(--line);
+  border-top: 0;
+}
+.assessment-console .system-overview {
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+.assessment-console .system-overview > div {
+  min-height: 95px;
+  padding: 12px 18px;
+  gap: 2px;
+}
+.assessment-console .system-overview strong {
+  font-size: 22px;
+}
+.assessment-console .overall-progress {
+  background: #f0f6f2;
+  box-shadow: none;
+}
+.assessment-console .hierarchy-layout {
+  margin-top: 16px;
+  grid-template-columns: 208px minmax(0, 1fr);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.assessment-console .component-nav {
+  background: #f8faf9;
+}
+.assessment-console .component-nav > header {
+  padding: 14px 16px;
+}
+.assessment-console .component-nav h2 {
+  font-size: 13px;
+}
+.assessment-console .component-nav button.active {
+  color: var(--accent);
+  background: #eef5f0;
+}
+.assessment-console .cluster-heading {
+  padding: 14px 18px;
+}
+.assessment-console .cluster-heading h2 {
+  font-size: 15px;
+}
+.assessment-console .cluster-heading .eyebrow {
+  display: none;
+}
+.assessment-console .cluster-heading strong {
+  font-size: 19px;
+}
+.assessment-console .task-heading {
+  padding: 12px 0;
+  margin-top: 0;
+}
+.assessment-console .task-heading h1 {
+  font-size: 18px;
+}
+.assessment-console .task-heading .eyebrow {
+  display: none;
+}
+@media (max-width: 1200px) {
+  .task-columns,
+  .assessment-console .system-task {
+    grid-template-columns: minmax(175px, 1.4fr) 110px minmax(100px, 1fr) 130px;
+    gap: 12px;
+  }
+  .task-columns > span:nth-child(4),
+  .assessment-console .task-counts {
+    display: none;
+  }
+  .assessment-context {
+    display: none;
+  }
+  .task-status-tabs {
+    gap: 14px;
+  }
+  .task-search {
+    width: 190px;
+  }
+}
+@media (max-width: 850px) {
+  .assessment-console .topbar {
+    flex-wrap: wrap;
+    padding: 14px 0;
+    gap: 10px;
+  }
+  .assessment-console .task-controls {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .task-search {
+    order: -1;
+    width: 100%;
+    margin: 6px 0;
+  }
+  .task-status-tabs {
+    width: 100%;
+    overflow: auto;
+    gap: 18px;
+  }
+  .system-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .assessment-console .hierarchy-layout {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .assessment-console main {
+    padding: 10px;
+  }
+  .task-toolbar {
+    padding: 14px;
+  }
+  .refresh-hint {
+    display: none;
+  }
+  .task-controls {
+    padding: 0 14px;
+  }
+  .task-columns {
+    display: none;
+  }
+  .assessment-console .system-task {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    padding: 14px;
+    gap: 12px;
+  }
+  .assessment-console .task-stage {
+    display: none;
+  }
+  .assessment-console .task-progress {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .assessment-console .task-tail {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .assessment-console .task-counts {
+    display: none;
+  }
+  .assessment-console .page-footer {
+    display: block;
+  }
+  .assessment-console .page-footer small {
+    display: block;
+    margin-top: 4px;
+  }
+  .assessment-console .hierarchy-layout {
+    grid-template-columns: 1fr;
+  }
+  .assessment-console .component-nav {
+    max-height: 210px;
+    overflow: auto;
+  }
+}
+.assessment-console .stage-track b {
+  position: relative;
+  z-index: 1;
+  background: white;
+  padding-right: 8px;
+}
+.assessment-console .drawer-header {
+  padding: 16px 22px;
+}
+.assessment-console .drawer-header h2 {
+  font-size: 17px;
+}
+.assessment-console .drawer-body {
+  padding: 18px 22px;
+}
+.assessment-console .tabs {
+  padding: 0 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .assessment-console *,
+  .assessment-console *::before,
+  .assessment-console *::after {
+    animation: none;
+    transition: none;
+  }
+}
+.assessment-console .picker-header .eyebrow {
+  display: none;
+}
+.assessment-console .picker-header {
+  padding: 16px 22px;
+}
+.assessment-console .picker-header h2 {
+  font-size: 17px;
+}

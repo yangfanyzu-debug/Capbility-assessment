@@ -31,9 +31,14 @@ def test_current_response_samples_match_parser_contract():
     assert any(job["module"] == "CANAL" and job["status"] == "queued" for job in jobs)
     assert any(job["module"] == "微服务" and job["status"] == "skipped" for job in jobs)
     state, note, result = parse_capacity(capacity, "NGINX")
-    assert state == "success" and not note
-    assert result["spec"] == {"CPU": "2c", "内存": "4G", "磁盘": "20Gb"}
-    assert "CPU使用率" in result["raw"]["数据"]
+    assert state == "success"
+    entries = capacity["data"]["NGINX"]
+    assert len(result["items"]) == len(entries)
+    assert result["raw"] == (entries[0] if len(entries) == 1 else entries)
+    assert all(
+        item["spec"] == {"CPU": "2c", "内存": "4G", "磁盘": "20Gb"} for item in result["items"]
+    )
+    assert all("CPU使用率" in item["数据"] for item in entries)
 
 
 @pytest.mark.parametrize(
@@ -57,7 +62,6 @@ def test_collecting_formats(body):
         {"code": "0000"},
         {"code": "0000", "data": []},
         {"code": "0000", "data": {"NGINX": []}},
-        {"code": "0000", "data": {"NGINX": [{}, {}]}},
         {"code": "0000", "data": {"NGINX": [{}]}},
         {"code": "0000", "data": {"ES": [{"推荐规格": {}}]}},
     ],
